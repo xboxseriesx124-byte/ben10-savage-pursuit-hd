@@ -1,0 +1,12 @@
+/qa/
+/pack/vendor/
+/pack/bundle/
+/pack/Ben10.ico
+node_modules/
+*.exe
+*.zip
+*.log
+__pycache__/
+/results.json
+/final.png
+/qa-error.png

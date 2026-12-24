@@ -1,0 +1,520 @@
+// Original-series transformations. Right-facing side rigs used in the campaign.
+// The disc, costume silhouettes and species traits follow the supplied guide.
+(function () {
+  "use strict";
+  const K = "#0b0d19",
+    black = "#181c2f",
+    slate = "#34394f",
+    gray = "#7e91a8",
+    pale = "#bdcfdf",
+    sheen = "#d8f0f9",
+    W = "#fbffff",
+    yellow = "#edff40",
+    lime = "#adf932",
+    leaf = "#779a28",
+    stem = "#456427",
+    fin = "#4ab338",
+    sea = "#79cba1",
+    cold = "#428a83",
+    mint = "#c8ffca";
+  const { PI, cos, sin, max, min, abs, hypot, atan2 } = Math;
+  const paths = new Map();
+  let c, t, s, q, w, move, jump, fall, air, strike, wind, hurt, idle;
+  function path(d, f, b = K, n = w) {
+    let p = paths.get(d);
+    if (!p) {
+      p = new Path2D(d);
+      paths.set(d, p);
+    }
+    if (f) {
+      c.fillStyle = f;
+      c.fill(p);
+    }
+    if (b) {
+      c.strokeStyle = b;
+      c.lineWidth = n;
+      c.stroke(p);
+    }
+  }
+  function fill(d, f) {
+    path(d, f, null);
+  }
+  function line(d, b = K, n = w * 0.65) {
+    path(d, null, b, n);
+  }
+  function oval(x, y, a, b, f, edge, n = w) {
+    c.beginPath();
+    c.ellipse(x, y, a, b, 0, 0, 2 * PI);
+    c.fillStyle = f;
+    c.fill();
+    if (edge) {
+      c.strokeStyle = edge;
+      c.lineWidth = n;
+      c.stroke();
+    }
+  }
+  function limb(x, y, u, v, r, f, edge = K, n = w) {
+    c.beginPath();
+    c.moveTo(x, y);
+    c.lineTo(u, v);
+    if (edge) {
+      c.strokeStyle = edge;
+      c.lineWidth = r + 2 * n;
+      c.stroke();
+    }
+    c.strokeStyle = f;
+    c.lineWidth = r;
+    c.stroke();
+  }
+  function at(x, y, r = 0, a = 1, b = 1) {
+    c.save();
+    c.translate(x, y);
+    if (r) c.rotate(r);
+    if (a !== 1 || b !== 1) c.scale(a, b);
+  }
+  function link(x, y, u, v, length = 10, scale = 1) {
+    at(x, y, atan2(v - y, u - x), hypot(u - x, v - y) / length, scale);
+  }
+  function pop() {
+    c.restore();
+  }
+  function disc(x, y, r, aspect = 1, turn = 0) {
+    at(x, y, turn, (aspect * r) / 10, r / 10);
+    oval(0, 0, 10, 10, gray, K, 1.7);
+    fill("M-9 0Q-8 -10 0 -9Q8 -9 9 -1L0 -5Z", sheen);
+    oval(0, 0, 8.2, 8.2, K);
+    fill("M-6 -5.1Q0 -10 6 -5.1L1 0L6 5.1Q0 10 -6 5.1L-1 0Z", W);
+    fill("M-5 5.4Q-.5 7.2 5.4 4.87L5.97 5.1Q0 10 -5 5.4Z", "#ace7d6");
+    pop();
+  }
+  // Three-toed spring-loaded hind limbs and splayed feet.
+  function galvanLeg(x, y, side) {
+    const a = t * 16 + (side < 0 ? PI : 0),
+      step = move * cos(a),
+      up = move * max(0, sin(a));
+    const kx = x + side * (8 - 3.8 * move) + step * 6 + 2 + air * 3,
+      ky = y + 3.4 + step * 1.6 - up * 4 - air * 4.3,
+      fx = side * (8 - 4 * move) + step * 10 - side * air * 3 - 3 * jump,
+      fy = -1.65 - up * 6 - air * (side < 0 ? 6 : 3);
+    limb(x, y, kx, ky, 3.3, W, K, 1.17);
+    limb(x - 0.27, y + 0.92, kx - 0.15, ky + 0.88, 0.98, pale, null);
+    limb(kx, ky, fx, fy, 1.36, black, K, 0.78);
+    limb(kx, ky, (kx + fx) * 0.5, (ky + fy) * 0.5, 2.35, W, K, 0.64);
+    at(fx, fy, up * 0.5 - jump * 0.32, side === 1 ? 1 : -1, 1);
+    path("M-.79 -.83L1 -.8L4 -.4L6 .94L1.23 1.17L-.91 .68Z", gray, K, 0.82);
+    line("M1.6 -.13L3.8 .77", slate, 0.53);
+    pop();
+  }
+  function galvanHand(x, y, r, scale) {
+    at(x, y, r, scale, scale);
+    path(
+      "M-1.5 -1.8L2.8 -2.62L5 -5.1L6.62 -4.44L4.73 -1.64L8 -2L10 -1.36L9.9 -.1L7.6 -.3L5.65 .12L8.7 .98L9.23 2.3L8.4 2.87L5.46 1.66L6.88 3.51L6.15 4.31L3.5 2.53L-1.51 1.67Z",
+      gray,
+      K,
+      0.98,
+    );
+    fill("M-.74 -1.45L3.11 -2.12L5.32 -4.4L4 -1L1.63 .56L-1 .56Z", pale);
+    line("M4.69 .56L3.39 1.37", slate, 0.53);
+    pop();
+  }
+  function galvanArm(x, y, near) {
+    const side = near ? -1 : 1,
+      step = 0.79 * cos(t * 16) * move * side,
+      reach = near ? strike * (1 - 0.94 * wind) : 0;
+    const ex =
+        x +
+        side * 4 -
+        step * 5 +
+        reach * 12 +
+        (near ? -7 : 6) * wind +
+        air * side * 4,
+      ey =
+        y +
+        6 +
+        idle * 0.42 -
+        Math.abs(step) * 2 -
+        reach * 4 -
+        wind * (near ? 5.4 : 1) -
+        air * 5;
+    const fx =
+        ex +
+        side * 1.6 -
+        step * 5 +
+        4 +
+        reach * 8 +
+        air * side * 4 +
+        (near ? -5 : 0) * wind,
+      fy =
+        ey +
+        5 +
+        idle * 0.4 -
+        step * step * 5 -
+        reach * 7 -
+        (near ? 6 : 4) * wind -
+        air * 4;
+    limb(x, y, ex, ey, 2.76, W, K, 1);
+    limb(ex, ey, fx, fy, 2.32, W, K, 0.93);
+    link(ex, ey, fx, fy);
+    fill("M1 .98L10 -.54L10 1.19Z", pale);
+    path("M7 -1.53H10V1.54H7Z", black, K, 0.52);
+    pop();
+    const angle =
+      0.51 + side * 0.23 + step * 0.43 - reach * 0.65 - wind * 1.6 - air * 0.7;
+    galvanHand(fx, fy, angle, near ? 0.89 : 0.74);
+    if (near && s === "attack" && q < 0.305) {
+      at(fx + cos(angle) * 5, fy + sin(angle) * 5 - 2, t * 7);
+      path("M-3 -1L-1 -3L2 -2.5L3 0L1 3L-2 2Z", slate, K, 0.93);
+      oval(0, 0, 2.03, 2.03, lime);
+      oval(0, 0, 0.93, 0.93, W);
+      pop();
+    }
+  }
+  function galvanEye(x, y, r, angle) {
+    const blink = max(0, 1 - abs((t % 4.1) - 3.45) * 13);
+    at(x, y, angle, r / 5, r / 5);
+    oval(0, 0, 5.59, 5.04, gray, K, 1.1);
+    oval(0.12, 0.03, 4.92, 4.34, pale);
+    c.scale(1, 1 - 0.85 * max(blink, hurt * 0.77));
+    oval(0.6, 0.42, 4.5, 4.02, yellow, K, 0.88);
+    fill("M-3.25 2.2Q.04 4.91 4.47 .9Q1.8 6.5 -3.25 2.2Z", lime);
+    fill("M-2.66 -.62L4 -.38L4.3 1.36L-2.6 1.01Z", K);
+    oval(-1.64, -1.52, 1.35, 0.61, W);
+    pop();
+  }
+  function galvan() {
+    w = 1.11;
+    const x = -2 + 3.9 * strike - 1.1 * wind + move * 2 - hurt * 2,
+      y = -12.7 + idle * 0.45 + move * 1.04 * sin(t * 32) - air + 1.5 * wind;
+    galvanLeg(x + 1, y, 1);
+    galvanLeg(x - 1, y, -1);
+    galvanArm(x + 3, y - 5, false);
+    at(x, y, 0.1 * strike - 0.1 * wind - 0.21 * hurt);
+    path("M-3 1L-4 -5L-1 -10L3 -11L6 -8L5 -4L3 1L1 3Z", W);
+    fill("M-3.53 -5L-2 -8L1 -5L-.28 1L-2 .4Z", pale);
+    fill("M.41 -10L3.21 -10L4 -7L3 -4L2.41 1L.8 2L.31 .26L1 -5Z", K);
+    disc(-4.02, -6.62, 2.71, 0.86, 0.21);
+    pop();
+    galvanArm(x - 2, y - 4.8, true);
+    at(
+      x + 5 + move * 0.92,
+      y - 14.67 + 0.47 * idle + wind * 0.4,
+      move * 0.14 - strike * 0.06 - 0.41 * hurt - 0.18 * jump,
+    );
+    path(
+      "M-9 -3Q-9.5 -8 1 -8Q10 -9 11 -3L10 .6L6.17 6L5.6 8L.91 8L-.64 6L-7 3Z",
+      gray,
+    );
+    fill("M-7 -4Q-4 -8 3 -7Q9 -7 10 -4L8 .4L6 2L4.61 6L-1 4L-5 1Z", pale);
+    fill("M-4 -6Q0 -7.6 7 -6L3 -4Z", sheen);
+    fill("M-1.2 -8L1.97 -8L4.11 -6L4.23 -1L2.27 1L1.65 -4Z", K);
+    galvanEye(8.67, -2.25, 3.95, -0.16);
+    galvanEye(-3.97, -2.52, 5.62, 0.09);
+    line(
+      "M-2 4.33L.03 4.61M-1 5.22L.8 5.44M1.8 6.2Q3.76 5.65 5.4 6.36",
+      slate,
+      0.59,
+    );
+    pop();
+  }
+  // Four eye stalks independently track the target and converge before spitting.
+  function stalk(x, y, r, l, near) {
+    at(x, y, r, l / 10, 1);
+    path("M0 -1L3 -2.52L8 -1.32L10 -.4L10 1L3 .43L-1 1Z", leaf, K, 0.98);
+    fill("M.06 -.48L3 -1.94L7 -.91L3.46 -.8Z", lime);
+    at(10, 0, -r, 0.96 + wind * 0.22, near ? 1 : 0.88);
+    oval(0, 0, 2.23, 2.33, black, K, 0.72);
+    oval(0.28, -0.08, 1.83, 1.66, wind > 0.6 ? W : yellow);
+    oval(1.06, 0, 0.58, 1.5, K);
+    oval(0.04, -0.89, 0.55, 0.42, W);
+    if (strike > 0.35) {
+      oval(2.62, 0, 0.77 + strike, 0.61 + wind, lime);
+    }
+    pop();
+    pop();
+  }
+  function bugWing(x, y, r, a, b) {
+    at(x, y, r, a, b);
+    path(
+      "M0 0L-6 -1L-14 -10L-22 -11Q-25 -21 -44 -28Q-21 -32 -9 -16L-5 -7Z",
+      "#f1f6bddd",
+      K,
+      1.29,
+    );
+    fill(
+      "M-4 -3L-15 -12L-20 -12L-21 -15L-25 -17L-32 -24L-22 -21L-19 -22L-13 -18Z",
+      "#a6ce897e",
+    );
+    fill("M-16 -20L-29 -25L-39 -27Q-26 -28 -16 -20Z", W);
+    line(
+      "M-3 -3L-12 -13L-18 -18L-30 -24M-22 -11L-18 -18L-19 -23M-12 -13L-10 -16",
+      "#608859",
+      0.83,
+    );
+    pop();
+  }
+  function bugTail() {
+    at(-9, 3, -0.03 + 0.1 * idle + 0.21 * move + 0.29 * strike);
+    path("M4 -4L-6 -8L-14 -7L-22 -3L-25 3L-27 11L-21 13L-15 4L1 5Z", W);
+    fill("M-21 3L-16 -1L-10 -1L-3 -6L-1 2L-12 5L-17 3L-22 11L-26 10Z", pale);
+    fill(
+      "M-6 -8L-2 -7L-6 5H-10Z M-17 -6L-13 -7L-17 5L-21 7Z M-24 1L-20 -1L-21 6L-27 9Z",
+      K,
+    );
+    at(-25, 8, 0.24 * sin(t * 6.8) + 0.54 * wind - 0.5 * strike);
+    path("M-1 -1L5 0L7 9L12 15L-2 10L-5 6Z", black);
+    fill("M-2 2L3 3L5 9L1 7Z", slate);
+    line("M-1 2L1 5", gray, 0.9);
+    pop();
+    pop();
+  }
+  function bugLeg(x, y, r, scale) {
+    at(x, y, r, scale, scale);
+    path("M-1 2L-10 6L-17 3L-23 .4L-20 7L-14 11L-7 10L2 5Z", leaf);
+    fill("M-5 8L-14 9L-18 7L-20 4L-13 7Z", stem);
+    at(-20, 4, 0.16 * idle - 0.16 * move);
+    path("M-2 0L1 -1L5 7L4 14L1 24L-.8 15L.81 8Z", leaf);
+    fill("M.85 2L3.65 7L2.86 13L2.11 8Z", lime);
+    fill("M.9 11L4.42 10L1 24L-.8 15Z", stem);
+    pop();
+    pop();
+  }
+  function bugArm(x, y, r, scale) {
+    at(x, y, r, scale, scale);
+    path("M-2 0L1 -2L11 2L15 0L13 6L10 8L1 5Z", leaf);
+    fill("M.1 .13L9.9 3L12.39 2.62L10 5L2 3Z", lime);
+    at(12, 4, -0.07 + 0.1 * idle - 0.81 * strike + 0.45 * wind);
+    path("M-2 0L2 -1L6 6L4 14L0 17L1 8Z", leaf);
+    fill("M1 1L4.9 6L4 11L3 7Z", lime);
+    fill("M1 7L2.46 9L1.94 14L5 11L3 16L0 17Z", stem);
+    at(2, 15, 0.24 * idle + 0.15 * move);
+    path("M-2 -1L2 -2L6 0L8 5L4 3L2 3L1 6L3 9L-1 8L-4 4L-3 1Z", black, K, 1.2);
+    fill("M-2 .1L3 0L5 1.7L2 1L-1 3Z", gray);
+    pop();
+    pop();
+    pop();
+  }
+  function lepidopterran() {
+    w = 1.49;
+    const f = sin(t * (air ? 38 : 32)),
+      crouch = wind * 1.93;
+    at(
+      2 + strike * 2.8 - 4 * wind,
+      -32 + 1.27 * sin(t * 6.2) + crouch - 1.3 * jump,
+      0.16 * move -
+        0.16 * jump +
+        0.14 * fall -
+        0.15 * wind +
+        0.11 * strike -
+        0.27 * hurt,
+    );
+    bugWing(-1, -6, 0.16 + 0.33 * f - 0.1 * move, 0.68, 0.63);
+    bugTail();
+    bugLeg(0, 0, -0.2 + sin(t * 7) * 0.12, 0.83);
+    bugArm(7, -1, -0.55 + 0.17 * idle - 0.32 * strike, 0.95);
+    stalk(9, -7, -0.74 + 0.64 * strike + 0.08 * idle, 13, false);
+    stalk(10, -2, 0.59 - 0.66 * strike + 0.1 * sin(t * 4), 14, false);
+    // Ribbed oval suit, head shield, and hooked mandibles.
+    path("M-15 1L-13 -8L-4 -13L9 -11L15 -2L12 7L6 11L-5 11Z", W);
+    fill("M-13 -5L-4 -9L-9 -1L-3 5L6 8L11 4L8 9L5 10L-4 10L-13 2Z", pale);
+    fill("M-9 -10L-4 -11L-5 0L.5 6L6 11L2 11L-6 6L-10 1Z", K);
+    bugWing(-6, -9, -0.12 + 0.28 * f - 0.11 * move, 0.88, 0.69 + f * 0.07);
+    bugLeg(-5, -1, 0.1 - 0.13 * sin(t * 7), 1);
+    at(8, -5, -0.06 + 0.13 * strike);
+    path("M-4 -3L-7 -9L-2 -8L2 -15L3 -7L9 -9L8 -1Z", leaf);
+    fill("M-2 -6L1 -12L1 -6Z", lime);
+    path("M-9 0Q-11 -11 0 -11Q10 -12 12 -2L10 7L4 13L-3 10L-9 5Z", black);
+    fill("M-8 -3L-5 -8L1 -10L7 -8L3 -7L-1 -4L-4 6L-7 3Z", slate);
+    line("M-5 -5L-3 -7L.2 -8", gray, 0.93);
+    path("M-1 8L6 10L11 5L10 10L6 11L7 15L2 12Z", leaf, K, 1.2);
+    disc(6, -2.6, 5.58, 0.79, 0.03);
+    pop();
+    stalk(1, -9, -0.92 + 0.62 * strike + 0.06 * idle, 12, true);
+    stalk(1, -3, 0.53 - 0.4 * strike + 0.13 * idle, 12.1, true);
+    bugArm(-7, 0, 0.34 + 0.14 * sin(t * 8) + move * 0.43 - 0.17 * jump, 0.9);
+    pop();
+  }
+  function fishLeg(x, y, side) {
+    const phase = t * 13 + (side === 1 ? 0 : PI),
+      step = cos(phase) * move,
+      lift = max(0, sin(phase)) * move;
+    const kx = x + 3 + side * 2 + step * 8,
+      ky = y + 9 - lift * 3 - air * 5,
+      fx = 9 * side * (1 - move * 0.58) + step * 15 - side * air * 4 - 5 * jump,
+      fy = -4 - lift * 8 - air * (side < 0 ? 9 : 3);
+    link(x, y, kx, ky);
+    path("M-2 -3L4 -5L10 -3L12 2L8 4L2 5L-2 3Z", black);
+    fill("M-1 1L1 3L7 2L11 .53L9 3L5 4L1 4Z", slate);
+    line("M.32 -3L4 -3.6L9 -2", fin, 1.18);
+    pop();
+    link(kx, ky, fx, fy);
+    path("M-1 -3L4 -4L10 -2L10 2L4 4L-1 3Z", black);
+    fill("M2 -.22L7 .44L9 1.46L5 3L.52 2Z", slate);
+    path("M4 2L1 7L5 5L8 7L9 2Z", fin, K, 1.05);
+    line("M2 -2.3L7 -1.6", lime, 1);
+    pop();
+    at(fx, fy, 0.35 * lift + 0.31 * air);
+    path("M-2 -1Q1 -3 4 -1L10 3L8 4L4 3L2 4L-3 3Z", mint);
+    fill("M-2 1L3 1L4.6 2.8L1 2.9L-2 2.44Z", sea);
+    fill("M4 2L9 2L12 4L7 3.7L7 4.46L3 3Z", K);
+    pop();
+  }
+  function fishHand(x, y, turn, scale) {
+    at(x, y, turn, scale, scale);
+    path(
+      "M-2 -2L2 -4L6 -5L9 -3L5 -2L4 -.12L8 1L10 4L7 3L4 2L2 1L2 4L4 7L.3 6L-3 1Z",
+      mint,
+      K,
+      1.18,
+    );
+    fill("M-1 0L1 1L2 5L1 5L-2 1Z M4 -.45L5 -3L8 -3L5 -2Z", sea);
+    fill(
+      "M6 -5L9 -4L12 -.27L8 -2L7 -3Z M7 1L10 2L11 7L8 4Z M1 5L5 6L6 10L3 7Z",
+      K,
+    );
+    pop();
+  }
+  function fishArm(x, y, near) {
+    const side = near ? -1 : 1,
+      step = 0.79 * side * move * cos(t * 13),
+      ex = x + side * 9 - step * 7 - strike * 5,
+      ey = y + 7 + idle * 1.25 - 3 * air - 3.8 * wind + 2 * step,
+      fx = ex + 4.5 + side * 4.3 - step * 9 - strike * 6,
+      fy = ey + 11.7 - 4 * abs(step) - 6.5 * air + 1.12 * idle - 4.52 * wind;
+    link(x, y, ex, ey);
+    path("M-3 -2L.3 -5L6 -3L10 -2L12 2L7 3L2 4L-3 2Z", mint);
+    fill("M-2 .5L4 2L8 1L11 .33L9 2L3 3L-1 2Z", sea);
+    oval(4, -1.58, 0.75, 0.51, cold);
+    oval(6, -1, 0.65, 0.48, cold);
+    pop();
+    link(ex, ey, fx, fy);
+    path("M0 -2L4 -3.6L10 -2L11 2L6 3.21L1 3L-2 .71Z", black);
+    fill("M-.86 .71L2 -3L4 -3L4 3L1 2.56Z", mint);
+    fill("M4 -.69L7 -1.68L9 .54L5 2Z", slate);
+    at(0, 0, 0, 1, near ? 1 : -1);
+    path("M1 2L-2 9Q5 7 9 2L10 5L11 1L6 2Z", fin, K, 1.03);
+    fill("M.16 7L3 3L6 3L3 6Z", lime);
+    line("M2 3L.15 6M5 3L3.08 5", cold, 0.66);
+    pop();
+    pop();
+    fishHand(fx, fy, 0.58 + step * 0.38 + 0.55 * strike, near ? 1 : 0.93);
+  }
+  function maw(open) {
+    // Jaws hinge independently at the rear of the skull. They snap shut on impact.
+    at(0, 0, 0, 1 + strike * 0.34 + open * 0.13, 1 + open * 0.14);
+    path("M-4 -1L10 -6L18 -2L14 5L8 9L-3 5Z", "#491939", K, 1.3);
+    fill("M1 4L3 2L8 1L14 2L10 6L2 6Z", "#e24463");
+    at(-4, 0, 0.06 + open * 0.65);
+    path("M0 0L6 -1L12 2L22 -.5L22 4L17 8L7 9L1 5Z", mint);
+    fill("M1 2L7 6L16 5L21 3L16 7L8 8L3 6Z", sea);
+    path(
+      "M2 1L3 -2L6 1L8 -2L10 1L13 -2L15 .4L18 -3L19 .12L22 -2L22 2L15 4L9 4Z",
+      W,
+      K,
+      1.02,
+    );
+    pop();
+    at(-4, 0, -open * 0.4);
+    path(
+      "M-6 -6L-11 -12L-3 -12L-1 -17L4 -12L9 -11L17 -10L22 -6L24 -1L22 2L18 .19L14 2L10 .13L4 2L1 .5L-1 4L-6 2Z",
+      mint,
+    );
+    fill("M-9 -11L-4 -10L-.98 -14L2 -12L-2 -8L-7 -7Z", sea);
+    fill("M-5 -6L1 -9L-.05 -3L4 -.3L1 .01L-1 3L-5 1Z", sea);
+    fill("M3 -8L8 -11L15 -10L19 -7L16 -8L10 -8L8 -6Z", W);
+    line("M-3 -1L-2.15 -4M-1.14 -1L-.2 -4", cold, 0.78);
+    path("M3 -7L11 -4Q8 .2 5 -3Z", lime, K, 1.1);
+    path("M17 -5L20 -6L20 -4L18 -3Z", lime, K, 0.86);
+    oval(8, -3.99, 0.68, 1.44, K);
+    path(
+      "M1 -.93L5 .27L8 -.12L12 .72L17 -.15L22 -.9L21 2L19 1L17 3L14 1L12 3.25L9 .94L7 2.9L5 1L4 2.37Z",
+      W,
+      K,
+      1,
+    );
+    // Lure follows the crown, independent of the jaw recoil.
+    at(6, -10, 0.19 * sin(t * 4.98) - strike * 0.13);
+    line("M0 0Q-3 -13 8 -8L12 -5", K, 2.56);
+    line("M0 0Q-3 -13 8 -8L12 -5", fin, 1.01);
+    oval(12, -5, 2.5, 2.6, yellow, K, 0.97);
+    oval(11.56, -5.7, 0.89, 0.85, W);
+    pop();
+    pop();
+    pop();
+  }
+  function piscciss() {
+    w = 1.44;
+    const x = move * 2 + strike * 6 - 2 * wind - 2 * hurt,
+      y = -24 + idle * 0.6 + move * sin(t * 26) * 1.54 + wind * 2.2,
+      open =
+        s === "attack"
+          ? max(0, sin(PI * min(1, q / 0.376)))
+          : 0.055 + 0.045 * idle;
+    fishLeg(x + 3, y, 1);
+    fishLeg(x - 3, y, -1);
+    fishArm(x + 10, y - 14, false);
+    at(x, y, 0.07 * move + 0.08 * strike - 0.07 * wind - 0.27 * hurt);
+    path("M-9 -5L7 -4L10 1L6 7L-5 7L-10 4Z", black);
+    path(
+      "M-8 -.16L-10 -8L-15 -14L-17 -19L-10 -25L0 -25L7 -23L15 -26L20 -19L15 -13L11 -9L8 -1L4 1Z",
+      mint,
+    );
+    fill("M-15 -19L-8 -12L1 -11L11 -14L7 -8L7 -4L-5 -3L-8 -7Z", sea);
+    fill(
+      "M-16 -20L-11 -25L-2 -23L5 -16L12 -23L15 -25L19 -20L15 -19L8 -12L-4 -12L-11 -19Z",
+      K,
+    );
+    fill("M-13 -20L-10 -23L-3 -21L-2 -19L-7 -20Z", slate);
+    line("M-7 -9L-.2 -7L7 -9M1 -7L1 -3M-5 -6L-3 -4", cold, 0.87);
+    path("M-9 -2L1 -.91L9 -3L8 1L1 2L-8 1Z", black, K, 0.93);
+    line("M-7 .12H8", lime, 0.84);
+    disc(2, 0.45, 3.62, 0.95, 0.08);
+    at(
+      1 + strike * 4,
+      -20,
+      -0.06 - 0.25 * strike,
+      1 + 0.44 * strike,
+      1 - 0.12 * strike,
+    );
+    path("M-6 -1Q-5 -6 2 -7L6 -7L12 -5L10 1L6 6L1 5Z", mint);
+    fill("M-5 -2L-2 -5L4 -6L8 -4L1 -1Z", sea);
+    line("M-4 -3L1 1L8 2M-3 -4.3L2 -2L7 -.88", cold, 0.89);
+    pop();
+    at(
+      6 + strike * 11 + 3 * open,
+      -23 + strike * 0.8 + idle * 0.45,
+      -0.07 + 0.05 * move + 0.07 * strike,
+    );
+    maw(open);
+    pop();
+    pop();
+    fishArm(x - 10, y - 17, true);
+  }
+  window.paintSetB = function (ctx, id, seconds, state, progress = 0) {
+    if (id < 9 || id > 11) return false;
+    c = ctx;
+    t = seconds;
+    s = state;
+    q = min(1, max(0, progress || 0));
+    idle = sin(t * 5.38);
+    move = +(s === "move");
+    jump = +(s === "jump");
+    fall = +(s === "fall");
+    air = jump + fall;
+    hurt = s === "hurt" ? sin(PI * q) : 0;
+    wind = s === "attack" ? sin(PI * min(1, q / 0.285)) : 0;
+    strike =
+      s === "attack"
+        ? sin(PI * Math.pow(max(0, (q - 0.125) / 0.875), 0.55))
+        : 0;
+    c.save();
+    c.lineCap = "round";
+    c.lineJoin = "round";
+    if (hurt) c.transform(1, 0, hurt * 0.069, 1 - hurt * 0.084, 0, 0);
+    if (id === 9) galvan();
+    else if (id === 10) lepidopterran();
+    else piscciss();
+    c.restore();
+    c = null;
+    return true;
+  };
+})();

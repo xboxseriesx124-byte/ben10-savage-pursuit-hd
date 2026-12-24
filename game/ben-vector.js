@@ -1,0 +1,668 @@
+// Ben Tennyson. The hips are the root. Arms and legs follow the world-space
+// wrist and ankle targets, so this rig can play on either game's timeline.
+(() => {
+  "use strict";
+  const K = "#0c0e1b",
+    navy = "#222639",
+    grey = "#545c76",
+    blue = "#acbdd3",
+    white = "#fbffff",
+    lime = "#c1ff26",
+    jade = "#65d428",
+    khaki = "#819645",
+    moss = "#506639",
+    pine = "#2d4029",
+    gold = "#b2c661",
+    skin = "#ffcc92",
+    light = "#ffe3ab",
+    peach = "#dc8351",
+    burn = "#8d3f30",
+    chestnut = "#723820",
+    umber = "#39171a",
+    copper = "#ad572b",
+    sun = "#dd8547";
+  const { sin, cos, PI, abs, min, max, hypot, atan2 } = Math;
+  const paths = new Map();
+  let c,
+    t,
+    state,
+    p,
+    run,
+    up,
+    down,
+    air,
+    recoil,
+    punch,
+    brace,
+    activate,
+    press,
+    win,
+    defeat,
+    fire,
+    grab,
+    blink,
+    breath;
+  function path(d, f, b = K, w = 1.52) {
+    let h = paths.get(d);
+    if (!h) {
+      h = new Path2D(d);
+      paths.set(d, h);
+    }
+    if (f) {
+      c.fillStyle = f;
+      c.fill(h);
+    }
+    if (b) {
+      c.strokeStyle = b;
+      c.lineWidth = w;
+      c.stroke(h);
+    }
+  }
+  function area(d, f) {
+    path(d, f, null);
+  }
+  function line(d, b = K, w = 0.83) {
+    path(d, null, b, w);
+  }
+  function dot(x, y, a, b, f, edge, w = 1.45) {
+    c.beginPath();
+    c.ellipse(x, y, a, b, 0, 0, PI * 2);
+    c.fillStyle = f;
+    c.fill();
+    if (edge) {
+      c.lineWidth = w;
+      c.strokeStyle = edge;
+      c.stroke();
+    }
+  }
+  function part(x, y, r = 0, sx = 1, sy = 1) {
+    c.save();
+    c.translate(x, y);
+    if (r) c.rotate(r);
+    if (sx !== 1 || sy !== 1) c.scale(sx, sy);
+  }
+  function bone(x, y, u, v, length = 12) {
+    part(
+      x,
+      y,
+      atan2(v - y, u - x) - PI / 2,
+      1,
+      max(0.12, hypot(u - x, v - y) / length),
+    );
+  }
+  function end() {
+    c.restore();
+  }
+  function mix(a, b, z) {
+    return a + (b - a) * z;
+  }
+  function ease(a, b, x) {
+    let v = min(1, max(0, (x - a) / (b - a)));
+    return v * v * (3 - 2 * v);
+  }
+  function aim(x, y, r) {
+    dot(x, y, r, r * 1.18, K);
+    dot(x, y + 0.04, r * 0.81, r * 0.94, "#53b333");
+    dot(x, y + r * 0.34, r * 0.7, r * 0.55, lime);
+    dot(x + r * 0.13, y - 0.05, r * 0.4, r * 0.8, K);
+    dot(x - r * 0.23, y - r * 0.48, r * 0.25, r * 0.25, white);
+  }
+  function face() {
+    // Cheek, jaw, far temple and ear are all anchored to the neck at (0,0).
+    path(
+      "M-5 -12L5 -15L8 -10L7.93 -6.48L8.78 -5.44L7.99 -4.97L7.6 -2.86L5.17 -.21L2 -.36L-4 -3.3L-6 -7Z",
+      skin,
+      K,
+      1.29,
+    );
+    area(
+      "M-3 -6L-.66 -2.92L4.7 -1.09L6.2 -2L4.97 -.72L2.04 -.89L-3.75 -3.82Z",
+      peach,
+    );
+    area(
+      "M-4 -9L.66 -13L6.44 -12L7.71 -8L6.15 -9.42L4.92 -8.13L2.08 -10L-1.41 -6.94L-1.11 -5.45L-3.15 -6.6Z",
+      peach,
+    );
+    const pinched = max(blink, recoil, defeat);
+    part(0, -6.6, 0.028 * breath, 1, 1 - 0.93 * pinched);
+    path(
+      "M-.49 -1.2Q1.14 -1.31 4.16 -.64L4 .52Q3.44 2.16 1.51 1.56Q.1 1.16 -.49 -1.2Z",
+      white,
+      K,
+      0.49,
+    );
+    path("M5.76 -.75L7.78 -1.85L7.49 .16Q7.13 1.41 5.97 .92Z", white, K, 0.45);
+    const look = 0.37 * (activate + grab);
+    aim(2.78, 0.07 + look, 1.25);
+    aim(6.99, -0.35 + look, 0.82);
+    end();
+    const angry = punch + brace + fire + recoil;
+    part(0.06, -8.3 + angry * 0.24 - win * 0.25, -0.04 - 0.08 * win);
+    area(
+      "M-1.36 -1.78Q.35 -1.8 4.59 .84L4.21 1.7L.24 -.11L-1.13 -.66Z M5.25 .91L7.67 -1.4L7.73 -.06L5.53 1.52Z",
+      K,
+    );
+    end();
+    line("M4.91 -6.06L5.62 -5L4.94 -4.56", burn, 0.41);
+    area(
+      "M-.48 -4.98L2.19 -4.35L.52 -4.27Z M5.26 -5.41L5.77 -6.01L6.12 -5.09Z",
+      light,
+    );
+    if (defeat + recoil > 0.22) {
+      path(
+        "M1.75 -2.88L3.42 -3.77L5.96 -3.31L6 -2.01L3.49 -2.54Z",
+        white,
+        K,
+        0.45,
+      );
+    } else if (punch + brace + fire + activate + grab > 0.16 || air) {
+      line("M2.7 -2.78L4.42 -3.18L6.08 -2.97", K, 0.56);
+    } else {
+      part(3.8, -3.15, 0, 1 + win * 0.08, 1 + win * 0.4);
+      path(
+        "M-2.63 -.83Q-.51 .07 2.57 -.61L1.82 .62Q-.15 1.58 -2.63 -.83Z",
+        win > 0.3 ? umber : white,
+        K,
+        0.47,
+      );
+      if (win > 0.3) area("M-1.86 -.43L1.93 -.35L1.75 -.03L-.43 .15Z", white);
+      end();
+      line("M.94 -3.64L1.4 -4.35", burn, 0.34);
+    }
+    // Crown tufts overlap the bangs, trailing the head slightly while running.
+    part(-2, -12, -0.066 * run - 0.04 * up + 0.021 * breath);
+    path(
+      "M-5 2L-8 -.3L-6.48 -.71L-8.1 -2.28L-5.56 -2.86L-6.44 -4.54L-2.62 -4.83L-3.66 -6.92L-.14 -5.94L3.66 -8.58L3.25 -6.33L7.95 -7.51L6.79 -5.58L10.01 -5.84L8.76 -4.05Q11.19 -1.48 10.66 3.18L7.15 .33Z",
+      chestnut,
+      K,
+      1.17,
+    );
+    area(
+      "M-6.35 -2.24L-2.46 -2.61L-1.45 -4.32L-.6 -3.8L2.44 -6.39L2.02 -4.61L5.68 -5.8L4.48 -4.15L7.64 -4.35L6.67 -3.29L8.54 -2.35L5.21 -2.29L3.17 -3.24L3.48 -2.59L-3.56 -.82Z",
+      copper,
+    );
+    end();
+    path(
+      "M-5.89 -3.18L-8.78 -5.72L-7.8 -5.89L-9.86 -8.81L-8.92 -8.69L-10.18 -12.65L-8.62 -12.24Q-7.67 -15.7 -2.32 -16L.17 -15.15Q5.24 -16.99 7.73 -13.91L8.98 -10.21L8.54 -8.18L6.19 -10.98L5.47 -9.02L2.03 -10.97L-1.11 -8.13L-2.09 -5.41L-3.69 -6.32L-4.73 -3.16Z",
+      chestnut,
+      K,
+      1.17,
+    );
+    area(
+      "M-9.06 -11.06L-7.68 -10.8L-6.92 -11.68L-6.71 -10.88L-1.45 -12.39L-2.21 -11.51L2.47 -12.74L1.79 -13.18L5.78 -12.38L5.46 -13.29L7.66 -12.24L8.19 -9.74L6 -11.95L5.14 -9.95L1.96 -11.83L-1.76 -8.91L-1.72 -10.62L-3.85 -7.1L-5.25 -3.99L-7.37 -5.55L-6.57 -5.87L-8.61 -8.13L-7.61 -8.02Z",
+      umber,
+    );
+    area(
+      "M-7.86 -13.91L-6.67 -15.99L-4.91 -16.82L-4.28 -16.23L-.91 -17.05L-.65 -16.38L3.11 -17.05L5.85 -16.5L7.04 -15.36L5.72 -14.98L-1.77 -14.19Z",
+      chestnut,
+    );
+    area(
+      "M-8.04 -12.69L-5.38 -14.57L-5.73 -13.8L-1.8 -15.52L-.46 -14.73L1.85 -15.27L5.11 -15.17L7.12 -14.11L3.68 -14.23L4.42 -13.75L.21 -13.97L-2.27 -13.3L-2.09 -13.99Z",
+      copper,
+    );
+    area(
+      "M-5.07 -13.74L-1.6 -14.83L-2.26 -14.12L1.91 -14.49L-.63 -13.83L-1.12 -14.21Z",
+      sun,
+    );
+    path(
+      "M-3.18 -6.87Q-6.93 -9.31 -6.35 -5.89Q-5.79 -3.19 -3.19 -3.89",
+      skin,
+      K,
+      0.74,
+    );
+    line("M-5.45 -6.42L-4.91 -6.74L-3.91 -5.69L-4.45 -5.29", burn, 0.5);
+  }
+  function trainer(x, y, r, near) {
+    part(x, y, r, near ? 1 : 0.95, 1);
+    path(
+      "M-4 -2.79L1 -4L4 -2L5 -.48L9 .32L10 2.91L8.59 3.55L-4 3.59Z",
+      navy,
+      K,
+      1.4,
+    );
+    area("M-3.53 .02L1 -1L.44 .61L4.6 -.67L7 1L9.1 1.33L9.4 2.6L-3.6 2.47Z", K);
+    area(
+      "M-3.16 -1.21L-1.37 -1.67L-1.98 .49L.25 .08L3 -1.86L4.31 -.64L1.22 1.51L-2.55 1.42Z M5.06 1.23L6.53 .28L8.27 .9L8.87 1.62Z",
+      near ? white : blue,
+    );
+    line("M-3 2.36L8.85 2.47", white, 0.94);
+    line("M-3 2.31L-.43 2.39", lime, 0.79);
+    end();
+  }
+  function leg(x, y, near) {
+    const a = t * 13.9 + (near ? PI : 0),
+      step = cos(a) * run,
+      lift = max(0, -sin(a)) * run,
+      dir = near ? -1 : 1;
+    let ax = dir * (10.18 - 8.9 * run + brace * 2 + punch * 1.4) + step * 15.7,
+      ay = -4.22 - lift * (10.25 - 2.83 * step) - max(0, -step) * 1.9;
+    ax += up * (near ? -5.6 : 2.62) + down * (near ? -1.5 : 5.24);
+    ay -= near ? up * 6.2 + down * 6.4 : up * 13.6 + down * 3.8;
+    ay -= defeat * (near ? 1.96 : 2.41);
+    ax = mix(ax, near ? 2 : 16, grab);
+    ax = mix(ax, near ? 18 : 25, defeat);
+    const kx = mix(
+        (x + ax) * 0.5 +
+          (near ? 1 : 4.35) +
+          3.73 * run +
+          lift * 3 +
+          up * (near ? 4 : 8) +
+          down * (near ? 1 : 3.72) +
+          grab * 3,
+        near ? 5 : 14,
+        defeat,
+      ),
+      ky = mix(
+        (y + ay) * 0.5 -
+          (near ? -0.14 : 1.38) -
+          lift * 3.1 -
+          up * (near ? 1 : 6) +
+          down * (near ? 3 : 1),
+        near ? -13 : -7.5,
+        defeat,
+      );
+    trainer(
+      ax,
+      ay,
+      0.56 * lift +
+        max(0, -step) * 0.23 +
+        air * (near ? 0.48 : -0.16) -
+        defeat * 0.59,
+      near,
+    );
+    bone(kx, ky, ax, ay, 12.4);
+    path(
+      "M-4 -1L1 -3L4 0L4.84 5L5.45 11.91L1 11.21L-5.61 12.76L-5.02 6.7Z",
+      near ? khaki : moss,
+      K,
+      1.39,
+    );
+    area(
+      "M-3.65 1L-.92 3L-2.04 4L2.12 5.33L-.38 5.53L-3.45 8.93L-4.21 10.54Z",
+      near ? moss : pine,
+    );
+    area(
+      "M2.48 2L3.73 4.5L4.53 8.37L2.66 7.62L3.11 8.87L.66 6.35L3.31 6.74Z",
+      near ? gold : khaki,
+    );
+    path(
+      "M-5.01 9.37L-1.48 8.44L4.81 8.79L5.39 12L.23 11.64L-5.43 12.89Z",
+      near ? moss : pine,
+      K,
+      1.11,
+    );
+    line("M-4.11 10.2L-1.6 9.43L3.52 9.81", near ? khaki : moss, 0.82);
+    end();
+    bone(x, y, kx, ky);
+    path(
+      "M-5 -.35L-2 -3L4 -2L5 2L3.97 10.3L2.5 13L-1 13.4L-4.4 11Z",
+      near ? khaki : moss,
+      K,
+      1.45,
+    );
+    area(
+      "M-4.13 1L-1.01 1.34L-2.06 5L.59 10.91L2.11 11.71L.15 12.74L-3.89 10.72Z",
+      near ? moss : pine,
+    );
+    area("M1.2 2L4.23 1L3.01 9.94L1.43 7.36L1.94 8Z", near ? gold : khaki);
+    if (near) {
+      c.scale(-1, 1);
+      path(
+        "M.92 4.25L5.95 4.58L5.76 10.48L3.19 11.49L.42 10.07Z",
+        moss,
+        K,
+        1.09,
+      );
+      area("M3.13 6.88L5.28 7.03L5.02 9.94L3.46 10.59Z", khaki);
+      path("M.36 3.66L6.45 4.06L6.1 6.48L3.36 7.16L.23 6.12Z", khaki, K, 0.89);
+      line("M1.14 4.63L5.03 4.93", gold, 0.57);
+      dot(3.27, 5.84, 0.57, 0.55, K);
+    }
+    end();
+  }
+  function torso() {
+    // Tail of the shirt follows the waistband and remains above the top seams.
+    path(
+      "M-7.81 -.42L-5 -4L5 -3.83L7.48 .84L5.87 3.84L1.19 3.6L-.33 4.49L-5.7 4.07Z",
+      khaki,
+    );
+    area(
+      "M-7.21 .58L-4.22 .66L-.26 2.77L3.87 1.5L4.65 2.53L6.53 .29L5.56 3L1.45 3L-.54 4.09L-3 2.98Z",
+      moss,
+    );
+    area("M-6.9 -.22L6.64 -.64L6.63 1.08L4.41 1.57L.28 1.17L-6.83 1.83Z", pine);
+    path(
+      "M-2.49 -20.4L1.79 -22.21L4.75 -17.22L2.1 -14.91L-1.66 -16.32Z",
+      skin,
+      K,
+      1.18,
+    );
+    area("M-1.94 -19.37L2.21 -20.08L3.23 -17.48L.56 -16.44Z", peach);
+    path(
+      "M-7.21 -14.93L-5.26 -17.69L-2.1 -18.84L2 -17.05L4.27 -18.16L7.51 -15.32L6.72 -8.52L5.14 -6L6.84 -4.52L6.11 -3.48L7.24 -.35L.15 .49L-7.51 .11L-7.34 -2.74L-6.45 -5.91Z",
+      white,
+    );
+    area(
+      "M-6.75 -15.16L-4.34 -16.62L-3.29 -12.59L-1.73 -12.17L-5.22 -9.11L-3.64 -8.98L-5.68 -5.86L-1.72 -6.42L-4.64 -5.06L-2.37 -3.5L2.36 -3.18L5.69 -4.39L5.15 -2.33L6.23 -.75L.67 -.35L-6.99 -.32L-6.71 -2.76L-5.77 -5.39Z",
+      blue,
+    );
+    area(
+      "M-3.34 -17.91L-2.08 -19.21L1.53 -17.64L4.1 -18.69L5.29 -17.35L4.16 -15.62L4.79 -11.31L3.44 -5.11L4.54 -.16L-.41 .72L-.91 -3.61L.37 -12.17L-.07 -15.31Z",
+      K,
+    );
+    area(
+      "M.77 -14.41L3.21 -14.84L3.62 -11.52L.3 -7.04Z M.49 -5.51L2.24 -4.11L3.53 -.66L.44 -.33Z",
+      navy,
+    );
+    line("M-6.31 -1.36L-1.45 -1.21M5.21 -1.45L5.76 -1.48", grey, 0.61);
+  }
+  function dial(x, y, r) {
+    part(x, y, r);
+    path(
+      "M-4.33 -2.25L-3.72 -4L2.26 -4.26L3.54 -2.59L4.11 2.68L2.91 3.84L-3.1 3.74L-4.54 2.16Z",
+      navy,
+      K,
+      1.05,
+    );
+    area(
+      "M-4 -1.13L-2.57 -.31L-2.81 2.42L-3.97 1.94Z M2.53 -.55L3.34 -.76L3.99 1.56L3.1 2.1Z",
+      white,
+    );
+    dot(0.05, 0.06, 3.86, 3.96, blue, K, 1.16);
+    dot(0.17, 0.22, 3.13, 3.2, K);
+    area(
+      "M-2.06 -1.83Q.19 -3.13 2.29 -1.75L.74 .18L2.39 2.21Q.17 3.26 -2.06 2.19L-.53 .18Z",
+      lime,
+    );
+    line("M-1.23 -1.62L.46 -1.81", white, 0.44);
+    for (let i = 0; i < 4; i++) {
+      const a = (i * PI) / 2 + 0.33;
+      dot(cos(a) * 3.6, sin(a) * 3.6, 0.6, 0.6, K);
+      dot(cos(a) * 3.6, sin(a) * 3.6, 0.33, 0.33, jade);
+    }
+    if (activate && p > 0.46) {
+      c.globalAlpha *= 0.52 + 0.3 * abs(sin(t * 21));
+      dot(0, 0, 2.71, 2.71, "#d5ff58");
+    }
+    end();
+  }
+  function fist(x, y, r, open = false) {
+    part(x, y, r);
+    if (open) {
+      path(
+        "M-1 -1.44L1.57 -3.35L4.42 -3.32L3.31 -1.85L8.1 -2.14L9 -.78L7.85 .23L8.98 .75L8.43 1.83L6.95 2.34L6.64 3.54L4.32 3.98L-.26 1.72Z",
+        skin,
+        K,
+        1.14,
+      );
+      area(
+        "M-.38 .83L4.11 1.89L8.16 1.14L6.03 2.27L6.23 3.04L4.51 3.43L.39 1.57Z",
+        peach,
+      );
+      line("M4 .04L7.88 -.17M4.43 1.4L7.21 1.09", burn, 0.61);
+      line("M2.19 -1.61L.46 -.35", burn, 0.67);
+    } else {
+      path(
+        "M-1 -1L.64 -3L4.74 -3.8L6.83 -2.94L7.43 .11L6.08 3.32L2.02 3.53L-.11 2.08Z",
+        skin,
+        K,
+        1.22,
+      );
+      area("M.12 1.47L1.77 1.08L3.11 1.87L6.8 .81L5.56 2.88L2 2.92Z", peach);
+      line(
+        "M.68 .06L2.25 -.91L4.07 .03L4 .89L2.42 1.07M3.73 1.23L3.32 2.93M5.57 .19L5.27 2.81M6.68 -.44L6.17 1.26",
+        burn,
+        0.66,
+      );
+      line("M1.73 -2.12L4.07 -2.52L5.76 -2.29", light, 0.79);
+    }
+    end();
+  }
+  function gadget(x, y, r) {
+    part(x, y, r, 0.81, 0.81);
+    path("M-1 -4L3 -9L6 -5L3 6L0 8L-2 7Z", navy, K, 1.28);
+    for (const i of [-1, 1]) {
+      part(5, i * 2.67, i * 0.13);
+      path("M0 -1.62L11 -1.64L13 -1L13 1L11 1.41L0 1.61Z", grey, K, 1.37);
+      area("M1 -1L9 -1.16L8 .03L1 .14Z", blue);
+      path("M9 -2H14V1.94H9Z", "#ae2641", K, 0.99);
+      area("M10 -1H13V0H10Z", "#ff7373");
+      end();
+    }
+    path("M-7 -3L-6 -6L0 -8L7 -7L8 -4L6 2L2 3L-5 1Z", grey, K, 1.48);
+    area("M-6 -4L-3 -6L1 -7L6 -6L5 -4L-2 -4Z", blue);
+    line("M-5 -2L4 -2", K, 1.09);
+    dot(1, -2, 2.19, 2.19, "#ef3147", K, 0.9);
+    dot(0.53, -2.63, 0.65, 0.65, white);
+    if (state === "shoot" && p > 0.29 && p < 0.76) {
+      const g = sin(((p - 0.29) * PI) / 0.47);
+      part(16, 0, t * 12, g, g);
+      path(
+        "M0 -7L2 -2L7 0L1 2L0 6L-2 1L-6 0L-1 -2Z",
+        "#fffc9d",
+        "#ff7f32",
+        1.41,
+      );
+      end();
+    }
+    end();
+  }
+  function arm(sx, sy, ex, ey, wx, wy, near, handR, open, device) {
+    const direction = atan2(wy - ey, wx - ex);
+    bone(sx, sy, ex, ey);
+    path("M-2.51 4L2.76 4L2.14 12.31L.16 13.57L-2.27 12.33Z", skin, K, 1.38);
+    area(
+      "M-1.93 6L1.59 6L.31 8.21L-1.08 10.47L-1.22 12.48L-1.94 12.06Z",
+      peach,
+    );
+    path(
+      "M-4.09 .47Q-3.2 -4.81 2.02 -3.08L4.02 .31L3.94 7.93L.02 7.54L-3.94 8.07Z",
+      white,
+      K,
+      1.44,
+    );
+    area(
+      "M-3.54 .46L-2.26 -.74L-1.88 3.92L2.89 1.21L1.21 5.91L-3.48 5.91Z",
+      blue,
+    );
+    area("M-4.12 5.22L1.18 5.12L4.09 5.53L4.19 8.21L-.1 7.98L-4.07 8.47Z", K);
+    line("M-3.17 6.17L-.86 6.14", grey, 0.45);
+    end();
+    bone(ex, ey, wx, wy);
+    path(
+      "M-2.45 -.03Q0 -3.14 2.57 -.14L2.75 4.13L1.85 11.99L-2.02 12.51L-2.98 3.18Z",
+      skin,
+      K,
+      1.21,
+    );
+    area(
+      "M-2.36 .12L-.88 2.27L-.31 6.24L.86 11.85L-1.42 11.65L-2.31 4.67Z",
+      peach,
+    );
+    line("M.86 .06L1.87 2.02L1.52 5.14", light, 0.86);
+    end();
+    if (device) gadget(wx + 1.4, wy - 1.69, handR - 0.19);
+    fist(wx, wy, handR, open);
+    if (near) dial(mix(ex, wx, 0.737), mix(ey, wy, 0.737), direction);
+  }
+  function buildPose() {
+    const phase = t * 13.9,
+      sw = sin(phase),
+      step = cos(phase);
+    let x =
+        -1.18 +
+        punch * 4 -
+        brace * 2.74 +
+        run * 0.87 +
+        grab * 1.9 -
+        recoil * 2.33,
+      y =
+        -23.9 +
+        breath * 0.44 +
+        run * (1.32 + sin(phase * 2 + 0.44) * 1.18) +
+        brace * 3.16 +
+        punch * 1.28 +
+        grab * 7.32 +
+        recoil * 2.6 +
+        defeat * 14.37,
+      lean =
+        0.101 +
+        0.026 * breath +
+        run * 0.34 +
+        up * 0.23 -
+        down * 0.21 +
+        punch * 0.26 -
+        brace * 0.18 +
+        grab * 0.69 -
+        recoil * 0.42 -
+        win * 0.15 -
+        activate * 0.12 -
+        fire * 0.18;
+    lean = mix(lean, -1.56, defeat);
+    const ca = cos(lean),
+      sa = sin(lean);
+    // All joint targets are in stage coordinates, including the contact point
+    // where the far palm strikes the watch during a transformation.
+    function pose(near) {
+      const side = near ? -1 : 1,
+        stride = side * step;
+      const sx = x + ca * side * 4.53 + sa * 14.56,
+        sy = y + sa * side * 4.53 - ca * 14.56;
+      let ex = sx + side * (near ? 6.28 : 4.01),
+        ey = sy + (near ? 9.42 : 10.06),
+        wx = ex + (near ? 10.56 : 5.66),
+        wy = ey + (near ? 2.1 : -7.43) + breath * 0.45,
+        r = near ? 0.09 : -0.67;
+      let open = false,
+        device = false;
+      if (run) {
+        const upper = -0.21 - 1.15 * stride;
+        r = 0.5 + 1.29 * stride + 0.57 * max(0, stride) ** 2 + 0.09 * sw;
+        ex = sx + 11.8 * sin(upper);
+        ey = sy + 11.8 * cos(upper);
+        wx = ex + 11.6 * cos(r);
+        wy = ey + 11.6 * sin(r);
+        open = stride > 0.68;
+      } else if (air) {
+        ex = sx + side * (9 + down * 1.13);
+        ey = sy + 4 + up * (near ? 3 : 0) - down * 4;
+        wx = ex + side * (near ? 7 : 6);
+        wy = ey + (near ? 5 : -6) - down * 6;
+        r = near ? 2.44 + 0.52 * down : -0.49 - 0.27 * down;
+        open = down > 0.48;
+      } else if (state === "attack") {
+        if (near) {
+          ex = mix(ex - 4.82 * brace, sx + 13.23, punch);
+          ey = mix(ey + 2 * brace, sy + 0.21, punch);
+          wx = mix(wx - 12 * brace, sx + 25.25, punch);
+          wy = mix(wy - 3 * brace, sy + 1.13, punch);
+          r = -0.37 * brace - 0.05 * punch;
+        } else {
+          ex += 4.26 * brace - 5.22 * punch;
+          wx += 6.29 * brace - 8.38 * punch;
+          wy += 6 * punch;
+        }
+      } else if (activate) {
+        const ready = ease(0, 0.29, p);
+        if (near) {
+          ex = mix(ex, x - 8, ready);
+          ey = mix(ey, y - 7, ready);
+          wx = mix(wx, x + 5, ready);
+          wy = mix(wy, y - 8, ready) + press;
+          r = -0.15;
+        } else {
+          ex = mix(ex, x + 15, ready);
+          ey = mix(ey, y - 13 - 5 * (1 - press), ready);
+          wx = mix(wx, x + 7.19 + 3.6 * (1 - press), ready);
+          wy = mix(wy, y - 13.16 - 7.74 * (1 - press), ready);
+          r = mix(r, 2.32, ready);
+          open = true;
+        }
+      } else if (win) {
+        if (near) {
+          ex = mix(ex, sx - 7, win);
+          ey = mix(ey, sy + 5, win);
+          wx = mix(wx, x - 6, win);
+          wy = mix(wy, y - 3, win);
+          r = mix(r, 0.68, win);
+        } else {
+          ex = mix(ex, sx + 9, win);
+          ey = mix(ey, sy - 8, win);
+          wx = mix(wx, ex + 1, win);
+          wy = mix(wy, ey - 10.51 - 1.8 * sin(p * PI * 4), win);
+          r = mix(r, -1.49, win);
+        }
+      } else if (state === "shoot" || state === "pickup") {
+        ex = sx + (near ? 7 : 9) - 5.45 * fire;
+        ey = sy + (near ? 8 : 5) + 7 * grab;
+        wx = x + (near ? 18 : 22) - 4.1 * fire + 3 * grab;
+        wy = y - (near ? 10 : 13) - 3.25 * fire + grab * 17.82;
+        r = -0.21 - 0.27 * fire + 0.81 * grab;
+        device = !near && (state === "shoot" || p > 0.34);
+      } else if (recoil || defeat) {
+        ex = mix(ex + side * recoil * 5, near ? -12 : -6, defeat);
+        ey = mix(ey - recoil * 5, -4, defeat);
+        wx = mix(wx + side * recoil * 8, near ? -18 : -10, defeat);
+        wy = mix(wy - 10 * recoil, -4.63, defeat);
+        r = mix(r + side * 0.4 * recoil, -2.94, defeat);
+        open = true;
+      }
+      arm(sx, sy, ex, ey, wx, wy, near, r, open, device);
+    }
+    leg(x + 3.26, y + 1, false);
+    leg(x - 3.21, y + 1, true);
+    if (!activate) pose(false);
+    part(x, y, lean);
+    torso();
+    part(
+      0.42,
+      -19.33 + breath * 0.07,
+      -lean * 0.64 * (1 - defeat) +
+        0.29 * activate * ease(0.08, 0.42, p) +
+        0.12 * grab -
+        0.14 * win -
+        0.21 * recoil +
+        0.09 * punch,
+    );
+    face();
+    end();
+    end();
+    pose(true);
+    if (activate) pose(false);
+  }
+  window.paintBen = function (ctx, seconds, animation = "idle", progress = 0) {
+    c = ctx;
+    t = seconds;
+    state = animation;
+    p = max(0, min(1, progress || 0));
+    run = +(state === "move");
+    air = +(state === "jump" || state === "fall");
+    // Both aerial phases converge on the same pose at the apex.
+    down =
+      state === "jump"
+        ? 0.47 * ease(0.12, 1, p)
+        : state === "fall"
+          ? 0.47 + 0.53 * ease(0, 0.83, p)
+          : 0;
+    up = air - down;
+    punch =
+      state === "attack" ? ease(0.12, 0.35, p) * (1 - ease(0.42, 0.94, p)) : 0;
+    brace = state === "attack" ? sin(PI * min(1, p / 0.32)) : 0;
+    activate = +(state === "change");
+    press = activate * ease(0.26, 0.51, p) * (1 - ease(0.67, 0.96, p));
+    recoil = state === "hurt" ? sin(PI * Math.pow(p, 0.52)) : 0;
+    defeat = state === "die" ? ease(0.03, 0.74, p) : 0;
+    fire = state === "shoot" ? sin(PI * ease(0.23, 0.66, p)) : 0;
+    grab = state === "pickup" ? sin(PI * ease(0, 1, p)) : 0;
+    win = state === "win" ? ease(0, 0.24, p) : 0;
+    blink = max(0, 1 - abs((t % 3.64) - 2.17) * 13);
+    breath = sin(t * 4.4);
+    c.save();
+    c.lineCap = "round";
+    c.lineJoin = "round";
+    c.scale(0.958, 0.958);
+    buildPose();
+    c.restore();
+    c = null;
+  };
+})();

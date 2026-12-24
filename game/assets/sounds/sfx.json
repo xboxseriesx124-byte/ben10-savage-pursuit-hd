@@ -1,0 +1,167 @@
+{
+  "resources": [
+    "assets/sounds/sfx.wav"
+  ],
+  "spritemap": {
+    "Alien jump": {
+      "start": 0,
+      "end": 0.4440816326530612,
+      "loop": false
+    },
+    "Ben jump": {
+      "start": 2,
+      "end": 2.339591836734694,
+      "loop": false
+    },
+    "snd_loop_menu": {
+      "start": 4,
+      "end": 12,
+      "loop": false
+    },
+    "snd_loopGame": {
+      "start": 14,
+      "end": 40.879999999999995,
+      "loop": false
+    },
+    "Tenacious-snd-alien-projectile-2007-1-23": {
+      "start": 43,
+      "end": 43.80979591836735,
+      "loop": false
+    },
+    "Tenacious-snd-animo-die-2007-1-24": {
+      "start": 45,
+      "end": 46.462857142857146,
+      "loop": false
+    },
+    "Tenacious-snd-ball-mode-2007-02-19": {
+      "start": 48,
+      "end": 48.391836734693875,
+      "loop": false
+    },
+    "Tenacious-snd-bat-defeated-2007-1-23.wav": {
+      "start": 50,
+      "end": 51.201632653061225,
+      "loop": false
+    },
+    "Tenacious-snd-bat-flying-2007-02-19": {
+      "start": 53,
+      "end": 54.201632653061225,
+      "loop": false
+    },
+    "Tenacious-snd-ben-dies-2007-1-24": {
+      "start": 56,
+      "end": 57.28,
+      "loop": false
+    },
+    "Tenacious-snd-ben-punch-2007-1-29": {
+      "start": 59,
+      "end": 59.23510204081633,
+      "loop": false
+    },
+    "Tenacious-snd-crater-2007-02-19": {
+      "start": 61,
+      "end": 62.462857142857146,
+      "loop": false
+    },
+    "Tenacious-snd-enemy-bite-2007-02-19": {
+      "start": 64,
+      "end": 64.3134693877551,
+      "loop": false
+    },
+    "Tenacious-snd-enemy-destoyed-2007-1-23": {
+      "start": 66,
+      "end": 66.99265306122449,
+      "loop": false
+    },
+    "Tenacious-snd-enemy-projectile-2007-02-19": {
+      "start": 68,
+      "end": 68.39183673469388,
+      "loop": false
+    },
+    "Tenacious-snd-frog-defeated-2007-1-23": {
+      "start": 70,
+      "end": 71.3061224489796,
+      "loop": false
+    },
+    "Tenacious-snd-frog-jumps-2007-02-19": {
+      "start": 73,
+      "end": 73.54857142857144,
+      "loop": false
+    },
+    "Tenacious-snd-frog-whip-2007-02-19": {
+      "start": 75,
+      "end": 75.9404081632653,
+      "loop": false
+    },
+    "Tenacious-snd-hamster-acid-2007-02-02": {
+      "start": 77,
+      "end": 79.69061224489796,
+      "loop": false
+    },
+    "Tenacious-snd-hamster-call-2007-1-24": {
+      "start": 81,
+      "end": 82.14938775510204,
+      "loop": false
+    },
+    "Tenacious-snd-hamster-defeated-2007-1-24": {
+      "start": 84,
+      "end": 85.14938775510204,
+      "loop": false
+    },
+    "Tenacious-snd-hamster-walk-2007-2-2": {
+      "start": 87,
+      "end": 87.6008163265306,
+      "loop": false
+    },
+    "Tenacious-snd-hamster2-2007-02-02": {
+      "start": 89,
+      "end": 90.43673469387755,
+      "loop": false
+    },
+    "Tenacious-snd-item-bonus-2007-02-19": {
+      "start": 92,
+      "end": 92.39183673469388,
+      "loop": false
+    },
+    "Tenacious-snd-land-warn-2007-02-02": {
+      "start": 94,
+      "end": 95.41061224489796,
+      "loop": false
+    },
+    "Tenacious-snd-mine-2007-02-19": {
+      "start": 97,
+      "end": 97.54857142857144,
+      "loop": false
+    },
+    "Tenacious-snd-stampede2-2007-02-19": {
+      "start": 99,
+      "end": 103.15346938775511,
+      "loop": false
+    },
+    "Tenacious-snd-transformation-2007-1-24": {
+      "start": 105,
+      "end": 106.33224489795919,
+      "loop": false
+    },
+    "Tenacious-snd-trex-bite2-2007-03-27": {
+      "start": 108,
+      "end": 108.9404081632653,
+      "loop": false
+    },
+    "Tenacious-snd-Trex-die-2007-02-19": {
+      "start": 110,
+      "end": 112.97795918367348,
+      "loop": false
+    },
+    "Tenacious-snd-wildmutt-radar-2007-1-23": {
+      "start": 114,
+      "end": 115.77632653061224,
+      "loop": false
+    },
+    "Tenacious-snd-wildvine-liana-2007-02-19": {
+      "start": 117,
+      "end": 117.78367346938775,
+      "loop": false
+    }
+  }
+}

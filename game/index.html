@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Ben 10 — Savage Pursuit HD 3.0 Experimental</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="icon" href="data:,">
+<link rel="preload" href="assets/hd/keyart.png" as="image">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<defs>
+<symbol id="dial" viewBox="0 0 100 100"><circle cx="50" cy="50" r="49" fill="#080f0f"/><circle cx="50" cy="50" r="42" fill="none" stroke="#5b7073" stroke-width="6"/><circle cx="50" cy="50" r="43" fill="none" stroke="currentColor" stroke-width="7" stroke-dasharray="7 60.544" stroke-dashoffset="3.5"/><path fill="currentColor" d="M25 26Q50 6 75 26L56 50L75 74Q50 94 25 74L44 50Z"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 2l16 10L5 22Z"/></symbol>
+<symbol id="next" viewBox="0 0 24 24"><path d="M4 5l7 7-7 7M13 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3"/></symbol>
+<symbol id="pad" viewBox="0 0 24 24"><path d="M7 5h10q3 0 4 5l1.5 7q.5 5-4 2l-3.7-4H9.2l-3.7 4q-4.5 3-4-2L3 10q1-5 4-5ZM5 10.5h5M7.5 8v5M15 11.5h1M18 9h1"/></symbol>
+<symbol id="cog" viewBox="0 0 24 24"><path d="m10 2-.7 2.6-2 .9L5 4.3 2.4 8.6l2 2v2.8l-2 2L5 20l2.5-1.3 2 1L10 22h4l.7-2.6 2-.9 2.3 1.2 2.6-4.3-2-2v-2.8l2-2L19 4l-2.5 1.3-2-1L14 2Z"/><circle cx="12" cy="12" r="3.5"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
+<symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9Zm13-1q4 4 0 8m3-11q6 7 0 14"/></symbol>
+<symbol id="silent" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9Zm13 0 6 6m0-6-6 6"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path d="M8 4v16M16 4v16" stroke-width="5"/></symbol>
+<symbol id="exit" viewBox="0 0 24 24"><path d="M12 3H4v18h8M9 12h13m-6-6 6 6-6 6"/></symbol>
+<symbol id="back" viewBox="0 0 24 24"><path d="M14 4 6 12l8 8M6 12h16"/></symbol>
+</defs>
+</svg>
+<main id="game_container"></main>
+<div id="view" hidden>
+  <canvas id="avatars"></canvas>
+  <canvas id="fx"></canvas>
+  <div id="shade"></div>
+  <div id="status">
+    <div id="health"><i></i></div><div id="charge"><i></i></div>
+    <div id="watch" title="Escolher alien [Tab]"><svg><use href="#dial"/></svg></div>
+    <div id="life"><span>×</span><b></b></div><div id="name"></div>
+  </div>
+  <div id="points"><span id="score"></span><button data-go="pause" class="round" aria-label="Pausar" title="Pausar  [Esc]"><svg><use href="#pause"/></svg></button></div>
+  <div id="route"><div id="progress"><i></i><b></b></div><div id="goal"></div></div>
+  <div id="boss" hidden><div id="bossHealth"><i></i></div><span>CHEFE</span></div>
+  <div id="notice" hidden></div>
+  <div id="banner" hidden><small></small><strong></strong></div>
+  <div id="wheel" hidden>
+    <span class="up">1 &nbsp; CHAMA</span><span class="right">2 &nbsp; BALA DE CANHÃO</span>
+    <span class="down">3 &nbsp; BESTA</span><span class="left">4 &nbsp; CIPÓ SELVAGEM</span>
+  </div>
+</div>
+<div id="home">
+<div class="art"><div class="glint"></div></div>
+<div id="homeBox">
+  <div id="brand" aria-label="Ben 10 Savage Pursuit Remastered">
+    <svg id="ben" viewBox="0 0 164 158" role="img" aria-label="Ben 10">
+    <defs>
+    <linearGradient id="slime" x2="0" y2="1"><stop stop-color="#edff36"/><stop offset="1" stop-color="#65da0d"/></linearGradient>
+    <linearGradient id="silver" x2="0" y2="1"><stop stop-color="white"/><stop offset=".5" stop-color="#f9fffc"/><stop offset="1" stop-color="#accac7"/></linearGradient>
+    <g id="letters" fill-rule="evenodd">
+    <path d="M6 13L37 10Q54 9 54 24V34Q54 42 48 44Q56 46 56 56V66Q56 78 39 78H6ZM24 25V38H31Q36 38 36 33V28Q36 24 31 24ZM24 50V64H32Q37 64 37 60V54Q37 50 32 50Z"/>
+    <path d="M59 9L99 5V21L77 23V35L97 34V48L77 49V62H100V78H59Z"/>
+    <path d="M104 5L121 4L138 40L137 2L155 1V78H138L121 42L122 78H104Z"/>
+    </g>
+    <g id="numbers"><path fill-rule="evenodd" d="M44 83H73V149L50 147V102L36 107V90ZM79 106Q79 82 104 82H119Q143 82 143 107V126Q143 152 119 152L104 151Q79 151 79 127Z"/></g>
+    </defs>
+    <g stroke-linejoin="round" transform="translate(1 4) scale(.98 .96)">
+    <use href="#numbers" stroke="#020c0c" stroke-width="13"/><use href="#numbers" fill="url(#silver)"/>
+    <use href="#letters" stroke="#020c0c" stroke-width="12"/><use href="#letters" fill="url(#slime)"/>
+    <circle cx="111" cy="117" r="23" fill="#030b0a"/><path fill="#b9ff14" d="M98 103Q111 94 124 103L114 117L124 131Q111 140 98 131L108 117Z"/>
+    </g></svg>
+    <div id="words"><div>SAVAGE</div><div>PURSUIT</div></div>
+    <div id="rem"><i></i>REMASTERED 3.0<i></i></div>
+  </div>
+  <div id="boot"><svg><use href="#dial"/></svg><div>CARREGANDO <b id="amount">0%</b><div id="loading"><i></i></div></div></div>
+  <span id="testbuild">VERSÃO EXPERIMENTAL</span>
+  <nav id="main" hidden>
+    <button data-go="start" class="action"><svg><use href="#play"/></svg><span>Jogar</span><svg><use href="#next"/></svg></button>
+    <button data-go="frontier"><svg><use href="#dial"/></svg>Operação Mutante <b>NOVO</b></button>
+    <button data-go="new" hidden><svg><use href="#dial"/></svg>Novo jogo</button>
+    <button data-go="help"><svg><use href="#pad"/></svg>Como jogar</button>
+    <button data-go="options"><svg><use href="#cog"/></svg>Opções</button>
+  </nav>
+</div>
+<div id="footer" hidden>
+<button data-go="exit" id="quit"><svg><use href="#exit"/></svg>Sair</button>
+<div class="tools"><button class="round" data-go="mute" title="Som  [M]" aria-label="Ativar ou desativar som"><svg><use href="#speaker"/></svg></button>
+<button class="round" data-go="full" title="Tela cheia  [F11]" aria-label="Tela cheia"><svg><use href="#expand"/></svg></button></div>
+</div>
+</div>
+<canvas id="frontier" hidden tabindex="-1" aria-label="Operação Mutante"></canvas>
+<div id="overlay" hidden>
+<article>
+<button class="round" id="close" data-go="back" aria-label="Voltar"><svg><use href="#back"/></svg></button>
+<small id="eyebrow"></small>
+<h1></h1>
+<section id="content"></section>
+</article>
+</div>
+<script src="dist/lib/keymaster.js"></script>
+<script src="dist/lib/dragonBones.min.js"></script>
+<script src="dist/lib/phaser_custom.js"></script>
+<script src="dist/lib/eventemitter3.js"></script>
+<script src="dist/lib/webfont.js"></script>
+<script src="dist/data/body.min.js"></script>
+<script src="assets/sounds/mixer.js"></script>
+<script src="controls.js"></script>
+<script src="characters.js"></script>
+<script src="motion.js"></script>
+<script src="tactics.js"></script>
+<script src="heroes.js"></script>
+<script src="hostiles.js"></script>
+<script src="set-a.js"></script>
+<script src="set-b.js"></script>
+<script src="set-c.js"></script>
+<script src="set-d.js"></script>
+<script src="set-e.js"></script>
+<script src="ben-vector.js"></script>
+<script src="wildlife.js"></script>
+<script src="mega-hamster.js"></script>
+<script src="mega-bat.js"></script>
+<script src="classic-render.js"></script>
+<script src="frontier.js"></script>
+<script src="classic-forms.js"></script>
+<script src="effects.js"></script>
+<script src="remaster.js"></script>
+</body>
+</html>
