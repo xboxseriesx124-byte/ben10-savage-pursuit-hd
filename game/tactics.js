@@ -1,4 +1,4 @@
-/* Tactical decisions are made once per windup. Existing collision, movement,
+/* Tactical decisions are made once per windup. Existing collisions,
    animation callbacks, damage, score, death and campaign code stay in charge. */
 window.Tactics = (function (P) {
   "use strict";
@@ -20,152 +20,219 @@ window.Tactics = (function (P) {
   function warn(m, duration, kind, data = {}) {
     m.cue = { start: G.TIMER, end: G.TIMER + duration, kind, ...data };
   }
-  function wait(a, m, ms, kind, data) {
-    a.mTimeRest = G.TIMER + ms;
-    if (kind) warn(m, ms, kind, data);
-  }
   const active = () =>
     G.playerAlive && !G.pause && !G.levelChanging && !G.activePanelChange;
-  // Mega-Hamster chooses an opening based on distance. At close range he
-  // calls the pack. At range he spits, with a limited follow-up in later phases.
-  const hamster = H.prototype.update;
-  H.prototype.update = function () {
-    if (!active() || this.mActor.health <= 0) return hamster.call(this);
-    const m = brain(this),
-      s = this.mState,
-      tier = phase(this.mActor);
-    const x = this.mGpx.getX(),
-      dir = x > 300 ? -1 : 1;
-    const dist = Math.abs(G.player._x - x);
-    if (m.state !== s) {
-      m.state = s;
-      m.cue = null;
-      const rest = clamp(
-        this.mVarTimeRest + (dist < 140 ? 160 : -60),
-        620,
-        1100,
-      );
-      if (s === H.ST_01) warn(m, 1150, "lane", { y: 286, dir: -1 });
-      if ([H.ST_D1, H.ST_D2, H.ST_D3, H.ST_14].includes(s))
-        wait(this, m, rest, "lane", { y: 286, dir });
-      if (s === H.ST_04 || s === H.ST_09) {
-        m.pack =
-          (dist < 195 || (m.last === "acid" && dist < 315)) &&
-          m.last !== "pack";
-        m.last = m.pack ? "pack" : "acid";
-        wait(this, m, rest, m.pack ? "pack" : "acid", { x, dir });
-      }
-      if (s === H.ST_06 || s === H.ST_11) {
-        m.follow = tier > 1 && dist > 160 && !m.follow;
-        wait(this, m, rest + 220, m.follow ? "pack" : "lane", {
-          x,
-          y: 286,
-          dir,
-        });
-        if (!m.follow) {
-          this.mState = s === H.ST_06 ? H.ST_D2 : H.ST_D3;
-          m.state = this.mState;
-        }
-      }
-    }
-    // A decision only changes the next action at a safe idle boundary.
-    if (
-      (s === H.ST_04 || s === H.ST_09) &&
-      m.pack &&
-      G.TIMER >= this.mTimeRest
-    ) {
-      this.mState = s === H.ST_04 ? H.ST_07 : H.ST_12;
-    }
-    hamster.call(this);
+
+  // Keep the original mutation, actor collisions and scripted defeats. Only
+  // the active duel is timed here, using the game's pause-aware clock.
+  const DUEL = -7300;
+  const patterns = {
+    hamster: [
+      ["charge", "acid"],
+      ["pack", "charge", "acid"],
+      ["burst", "charge", "pack", "charge"],
+    ],
+    bat: [
+      ["fan", "swoop"],
+      ["dive", "fan", "swoop"],
+      ["rush", "dive", "fan", "swoop"],
+    ],
   };
-  // Bat: aim a spread, lock alternating fly-by heights, then dive where
-  // the player was when the warning appeared. No homing after the tell.
-  const bat = B.prototype.update;
-  B.prototype.update = function () {
-    if (!active() || this.mActor.health <= 0) return bat.call(this);
-    const m = brain(this),
-      s = this.mState,
-      tier = phase(this.mActor);
-    const x = this.mGpx.getX(),
-      px = G.player._x,
-      py = G.player._y;
-    if (m.state !== s) {
-      m.state = s;
-      m.cue = null;
-      const rest =
-        1840 - (tier - 1) * 225 + (Math.abs(px - x) < 125 ? 140 : -100);
-      if (s === B.ST_02 || s === B.ST_06) {
-        // The arc passes deeper against a grounded player.
-        this.mb = py > 260 ? 110 + 9 * (tier - 1) : 84;
-        wait(this, m, rest);
-      }
-      if (s === B.ST_10) wait(this, m, rest);
-      if (s === B.ST_04 || s === B.ST_08) {
-        const dir = x < 300 ? 1 : -1;
-        const tilt = clamp(
-          (Math.atan2(py - 125, Math.max(35, (px - x) * dir)) * 180) / Math.PI,
-          25,
-          67,
-        );
-        m.angle = dir > 0 ? -tilt : 180 + tilt;
-        m.fan = 26 - (tier - 1) * 2;
-        wait(this, m, rest, "aim", { x, y: 100, angle: m.angle, fan: m.fan });
-      }
-      if (s === B.ST_05 || s === B.ST_09)
-        warn(m, 450, "aim", { x, y: 100, angle: m.angle, fan: m.fan });
-      if (s === B.ST_12 || s === B.ST_14) {
-        const first = s === B.ST_12;
-        m.y = first
-          ? py < 220
-            ? B.F2_Y
-            : B.F3_Y
-          : m.y === B.F3_Y
-            ? B.F2_Y
-            : B.F3_Y;
-        wait(this, m, 820 - 80 * (tier - 1), "lane", {
-          y: m.y + 28,
-          dir: first ? -1 : 1,
-        });
-      }
-      if (s === B.ST_16) {
-        m.x = clamp(px, 95, 505);
-        wait(this, m, 920 - 80 * (tier - 1), "dive", { x: m.x });
-      }
-    }
-    bat.call(this);
-    // Shift the two endpoints together while the actor is offscreen. The
-    // game's linear trajectory retains its exact speed and travel distance.
-    if (this.mState === B.ST_MOVE_LINEAL && this.mSubAction) {
-      const move = this.mSubAction;
-      if ((s === B.ST_13 || s === B.ST_15) && Number.isFinite(m.y)) {
-        move.mIniY = move.mEndY = m.y;
-        this.mGpx.setPosition(move.mIniX, m.y);
-      }
-      if (s === B.ST_17 && Number.isFinite(m.x)) {
-        move.mIniX = move.mEndX = m.x;
-        this.mGpx.setPosition(m.x, move.mIniY);
-      }
-    }
+  const names = {
+    charge: "INVESTIDA", acid: "ÁCIDO", burst: "RAJADA ÁCIDA",
+    pack: "NINHADA", fan: "DISPAROS", swoop: "VOO RASANTE",
+    dive: "MERGULHO", rush: "ATAQUE BAIXO",
   };
-  const shootBoss = P.clsBoss_02.prototype.shoot;
-  P.clsBoss_02.prototype.shoot = function () {
-    const m = minds.get(this.action);
-    if (this.health <= 0) return;
-    if (!Number.isFinite(m?.angle)) return shootBoss.call(this);
+  const smooth = (t) => {
+    t = clamp(t, 0, 1);
+    return t * t * (3 - 2 * t);
+  };
+  function stage(m, name, ms) {
+    m.stage = name;
+    m.since = G.TIMER;
+    m.duration = ms;
+  }
+  function turn(actor, dir) {
+    if (dir < 0) actor.orderStandLeft();
+    else actor.orderStandRight();
+  }
+  function pose(g, name, ms) {
+    // The original SHOOT event starts a delayed stream that outlasts its
+    // cast. Play the same rig directly and launch only on the duel clock.
+    g._currentAnim = "CAST";
+    g._dbBoss.play(name);
+    const clip = g._dbBoss.animation.lastAnimationState;
+    if (clip?.totalTime > 0)
+      clip.timeScale = clamp((clip.totalTime * 1000) / ms, 0.35, 12);
+  }
+  function prepare(a, m) {
+    const actor = a.mActor, g = a.mGpx;
+    const tier = phase(actor);
+    if (tier !== m.tier) {
+      m.tier = tier;
+      m.index = 0;
+    }
+    const cycle = patterns[m.species][tier - 1];
+    const attack = m.attack = cycle[m.index++ % cycle.length];
+    const bat = m.species === "bat";
+    const x = m.x = g.getX(), y = m.y = g.getY();
+    m.target = clamp(G.player._x, 82, 518);
+    m.endX = x > 300 ? 92 : 508;
+    m.ranged = ["acid", "burst", "fan"].includes(attack);
+    m.dir = (m.ranged || attack === "dive" ? G.player._x : m.endX) < x ? -1 : 1;
+    turn(actor, m.dir);
+    actor.disableCollision(false);
+    stage(m, "warn", 1040 - tier * 100 + (attack === "dive" ? 100 : 0));
+    m.travel = 1240 - 135 * tier;
+    m.shots = 0;
+    if (m.ranged) {
+      m.ox = x + m.dir * (bat ? 9 : 61);
+      m.oy = y + (bat ? 45 : -4);
+      const dx = m.dir * Math.max(35, (G.player._x - m.ox) * m.dir);
+      const dy = Math.min(bat ? 180 : 39, G.player._y - 45 - m.oy);
+      m.angle = Math.atan2(-dy, dx) * 180 / Math.PI;
+      m.spread = bat ? (tier === 3 ? 66 : 44) : (tier === 1 ? 0 : 17);
+      m.count = bat ? (tier === 3 ? 5 : 3) : (tier === 1 ? 1 : 3);
+      m.travel = attack === "burst" ? 740 : 460;
+      pose(g, "SHOOT", m.duration + m.travel);
+    } else if (attack === "pack") {
+      m.travel = tier === 3 ? 970 : 700;
+      pose(g, "RELEASE", m.duration + m.travel);
+    } else if (attack === "charge") {
+      pose(g, "ALERT", m.duration);
+    } else if (attack === "dive") {
+      // Commit to the marked column early, leaving time to move away.
+      m.travel = 940 - 45 * tier;
+    } else if (attack === "swoop") {
+      m.travel += 180;
+    }
+  }
+  function fire(m) {
+    const bat = m.species === "bat";
+    const first = G.game.mzBulletsEnemy.length;
     G.game.createBulletEnemy(
-      "mc_bullet_boss2",
-      this.gpx.getX(),
-      this.gpx.getY(),
-      8,
-      G.SHOOT_NORMAL,
-      1,
-      m.angle - m.fan,
-      2 * m.fan,
-      3,
-      500,
-      0.7,
+      bat ? "mc_bullet_boss2" : "mc_enemy_worm02_bullet",
+      m.ox, m.oy, (bat ? 5.6 : 4.5) + m.tier * 0.45,
+      G.SHOOT_NORMAL, 1, m.angle - m.spread / 2, m.spread, m.count, 610, 0.78,
     );
-  };
+    for (let i = first; i < G.game.mzBulletsEnemy.length; i++)
+      G.game.mzBulletsEnemy[i].duelShot = true;
+    P.SoundMixer.play("Tenacious-snd-hamster-acid-2007-02-02", 0.28);
+  }
+  function commit(a, m) {
+    const actor = a.mActor;
+    actor.disableCollision(true);
+    stage(m, "attack", m.travel);
+    if (m.ranged) fire(m);
+    else if (m.attack === "pack")
+      P.SoundMixer.play("Tenacious-snd-hamster-call-2007-1-24", 0.3);
+    else if (m.attack === "charge")
+      m.dir < 0 ? actor.orderLeft() : actor.orderRight();
+    else if (m.attack === "dive") actor.orderAttackCenter();
+    else m.dir < 0 ? actor.orderAttackLeft() : actor.orderAttackRight();
+  }
+  function altitude(m, u) {
+    return m.y + (m.attack === "swoop"
+      ? 179 * Math.sin(Math.PI * u)
+      : 174 * smooth(Math.min(u, 1 - u) / 0.23));
+  }
+  function strike(a, m, u) {
+    const g = a.mGpx;
+    const x = m.x + (m.endX - m.x) * u;
+    switch (m.attack) {
+      case "charge":
+        g.setPosition(x, m.y);
+        break;
+      case "swoop":
+      case "rush":
+        g.setPosition(x, altitude(m, u));
+        break;
+      case "dive":
+        g.setPosition(m.target, m.y + 185 * Math.sin(Math.PI * u));
+        break;
+      case "pack":
+        if (m.shots < m.tier && G.TIMER - m.since >= m.shots * 335) {
+          a.onReleaseRats();
+          // The legacy spawn point used the animated boss' bounds, which
+          // put the runners below the floor in some poses. Anchor their feet.
+          const rat = a.mHamsterSet.getObject(a.mHamsterSet.getCount() - 1);
+          rat.mGpx.setPosition(m.x - m.dir * 24, 270);
+          rat.mGpx.setVelocity(m.dir * (28 + 2 * m.tier), 0);
+          m.shots++;
+        }
+        break;
+      case "burst":
+        if (!m.shots && u >= 0.58) {
+          fire(m);
+          m.shots++;
+        }
+        break;
+    }
+  }
+  function duel(a, m) {
+    const g = a.mGpx, actor = a.mActor;
+    let u = clamp((G.TIMER - m.since) / m.duration, 0, 1);
+    if (m.stage === "warn") {
+      if (m.attack === "dive")
+        g.setPosition(m.x + (m.target - m.x) * smooth(u / 0.79), m.y);
+      if (u < 1) return;
+      commit(a, m);
+      u = 0;
+    }
+    if (m.stage === "attack") {
+      strike(a, m, u);
+      if (u < 1) return;
+      turn(actor, G.player._x < g.getX() ? -1 : 1);
+      actor.disableCollision(false);
+      stage(m, "open", 1290 - m.tier * 130);
+    } else if (u >= 1) prepare(a, m);
+  }
+  function installDuel(Action, factory, species, hp) {
+    const game = P.clsGame.prototype, create = game[factory];
+    const update = Action.prototype.update, hit = Action.prototype.onHit;
+    game[factory] = function () {
+      create.call(this);
+      G.boss.setInitHealth(hp);
+    };
+    Action.prototype.update = function () {
+      if (this.mActor.health > 0) {
+        if (this.mState === Action.ST_02) {
+          // Do not let the native patrol start if the mutation completes
+          // during a player transformation or as the room is restarting.
+          if (!active()) return;
+          const m = brain(this);
+          m.species = species;
+          this.mState = DUEL;
+          this.mGpx.setVelocity(0, 0);
+          this.mGpx.setPosition(503, species === "bat" ? 100 : 277);
+          prepare(this, m);
+        } else if (this.mState === DUEL && active()) duel(this, brain(this));
+      }
+      // The native update still handles contact damage, the hamster pack,
+      // and the complete intro and defeat sequences.
+      update.call(this);
+    };
+    Action.prototype.onHit = function (damage) {
+      if (this.mActor.health <= 0) {
+        const g = this.mGpx;
+        this.mActor.disableCollision(true);
+        if (this.mHamsterSet) G.clearSimSet(this.mHamsterSet);
+        const shots = G.game.mzBulletsEnemy;
+        for (let i = shots.length - 1; i >= 0; i--) {
+          if (!shots[i].duelShot) continue;
+          shots[i].free();
+          shots.splice(i, 1);
+        }
+        // The collectible inherits the defeat position. Keep it reachable,
+        // with enough vertical room for the bat's scripted final fall.
+        g.setPosition(clamp(g.getX(), 82, 518),
+          species === "bat" ? clamp(g.getY(), 85, 235) : 277);
+      }
+      hit.call(this, damage);
+    };
+  }
+  installDuel(H, "createBoss_01", "hamster", 48);
+  installDuel(B, "createBoss_02", "bat", 54);
   // Project enemy positions into the 600 x 400 game viewport.
   const pos = (e) => ({
     x: e.mGpx.x + e.mParent.x + G.world._x,
@@ -398,38 +465,82 @@ window.Tactics = (function (P) {
     const cue = m?.cue;
     if (!cue || G.TIMER > cue.end) return;
     const t = clamp((G.TIMER - cue.start) / (cue.end - cue.start), 0, 1);
-    const { x, y } = enemy ? pos(enemy) : cue;
+    const { x, y } = pos(enemy);
     const { dir, kind } = cue;
-    if (kind === "lane") {
-      path(dir > 0 ? 22 : 578, y, dir > 0 ? 0 : Math.PI, 556, t, true);
-      badge(dir > 0 ? 24 : 576, y, t);
-    } else if (kind === "dive") {
-      path(x, 50, Math.PI / 2, 308, t, true);
-      badge(x, 50, t);
-    } else if (kind === "aim") {
-      const a = (-cue.angle * Math.PI) / 180;
-      const py = enemy ? y - 25 : y;
-      if (!enemy)
-        for (const offset of [-cue.fan, cue.fan])
-          path(x, py, a + (offset * Math.PI) / 180, 100, t, false);
-      path(x, py, a, enemy ? 58 : 133, t, false);
-      badge(x, enemy ? y - 57 : y - 56, t);
-    } else if (kind === "pack" || kind === "acid") {
-      badge(x, 177, t);
-      path(
-        x + dir * 45,
-        kind === "pack" ? 330 : 245,
-        dir > 0 ? 0 : Math.PI,
-        114,
-        t,
-        false,
-      );
+    if (kind === "aim") {
+      path(x, y - 25, -cue.angle * Math.PI / 180, 58, t, false);
+      badge(x, y - 57, t);
     } else {
       badge(x, y - 61, t);
       if (kind === "leap")
         path(x, y - 12, dir > 0 ? -1.1 : -Math.PI + 1.1, 48, t, false);
       else path(x + dir * 16, y - 23, dir > 0 ? 0 : Math.PI, 48, t, false);
     }
+  }
+  function signal(m) {
+    if (!m?.stage) return;
+    const u = clamp((G.TIMER - m.since) / m.duration, 0, 1);
+    const open = m.stage === "open";
+    if (m.stage === "warn") {
+      if (m.ranged) {
+        for (let i = 0; i < m.count; i++) {
+          const angle = m.angle + m.spread * (i / Math.max(1, m.count - 1) - 0.5);
+          const rad = -angle * Math.PI / 180;
+          const length = Math.min(500, (321 - m.oy) / Math.max(0.01, Math.sin(rad)));
+          path(m.ox, m.oy, rad, length, u, false);
+        }
+        badge(m.ox + m.dir * 27, m.oy - 20, u);
+      } else if (m.attack === "dive") {
+        path(m.target, 100, Math.PI / 2, 224, u, true);
+        badge(m.target, 324, u);
+      } else if (m.attack === "swoop" || m.attack === "rush") {
+        ctx.save();
+        ctx.setLineDash([5, 5]);
+        ctx.lineDashOffset = -u * 20;
+        ctx.beginPath();
+        for (let i = 0; i <= 48; i++) {
+          const v = i / 48;
+          ctx.lineTo(m.x + (m.endX - m.x) * v, altitude(m, v) + 28);
+        }
+        ctx.strokeStyle = "#451d0c";
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+        ctx.strokeStyle = "#ffc875";
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.restore();
+        badge((m.x + m.endX) / 2, 302, u);
+      } else {
+        const start = m.x + m.dir * 55;
+        const y = m.attack === "pack" ? 325 : 295;
+        path(start, y, m.dir < 0 ? Math.PI : 0, Math.abs(m.endX - start), u, true);
+        badge(start, y, u);
+      }
+    }
+    // A short, fixed-height cue leaves the character and landing area clear.
+    const color = open ? "#aaff73" : m.stage === "warn" ? "#ffce7b" : "#ff9772";
+    const text = open ? "ATAQUE!" : names[m.attack];
+    ctx.save();
+    ctx.font = "11px Cond, Arial, sans-serif";
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "center";
+    const w = Math.ceil(ctx.measureText(text).width / 2) + 10;
+    ctx.translate(300, 62);
+    ctx.beginPath();
+    ctx.moveTo(-w + 5, -9);
+    ctx.lineTo(w, -9);
+    ctx.lineTo(w - 5, 9);
+    ctx.lineTo(-w, 9);
+    ctx.closePath();
+    ctx.fillStyle = "#071919ee";
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = color;
+    ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.fillText(text, 0, -0.5);
+    ctx.fillRect(-w + 4, 6, (2 * w - 11) * (open ? 1 - u : u), 1.5);
+    ctx.restore();
   }
   function tick(game, fxEnabled = true) {
     const boss = game.boss;
@@ -450,7 +561,7 @@ window.Tactics = (function (P) {
       ctx.globalCompositeOperation = "source-over";
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
-      if (boss && boss.health > 0) draw(minds.get(boss.action));
+      if (boss && boss.health > 0) signal(minds.get(boss.action));
       for (const cell of game.world.screenClips || [])
         for (const e of cell?._emenys || [])
           if (e && able(e)) draw(minds.get(e), e);
@@ -458,5 +569,8 @@ window.Tactics = (function (P) {
       ctx.restore();
     }
   }
-  return { tick };
+  function recovering(boss) {
+    return !!boss && minds.get(boss.action)?.stage === "open";
+  }
+  return { tick, recovering };
 })(TProject);

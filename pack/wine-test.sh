@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
-file="${1:-../Ben10-HD-v3-Experimental.exe}"
+file="${1:-../Ben10-HD-v4-Experimental.exe}"
 test -r "$file" || { echo "Missing $file"; exit 1; }
 if [[ ! -x vendor/wine12/opt/wine-devel/bin/wine ]]; then
   mkdir -p vendor

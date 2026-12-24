@@ -52,7 +52,8 @@
   function display(o) {
     if (!o.visible || o.alpha === 0) return;
     const original = o.texture;
-    const handDrawn = original?.valid && ClassicRender.texture(o);
+    const handDrawn =
+      original?.valid && (Landscape.texture(o) || ClassicRender.texture(o));
     if (handDrawn) {
       visited.push(o, original);
       o.texture = handDrawn;

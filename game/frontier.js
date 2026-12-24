@@ -2,8 +2,8 @@
    steps at a fixed frequency even when the desktop display runs faster. */
 (() => {
   "use strict";
-  const el = document.querySelector("#frontier"),
-    c = el.getContext("2d", { alpha: false });
+  const el = document.querySelector("#frontier");
+  let c = el.getContext("2d", { alpha: false });
   const W = 768,
     H = 432,
     ink = "#06191d",
@@ -416,7 +416,7 @@
     tap = (...k) => k.some((x) => taps.has(x));
   let mode = "closed",
     sel = 0,
-    opt,
+    opt = { fx: true },
     leave,
     mute,
     ratio = 2,
@@ -633,177 +633,22 @@
     taps.clear();
     BenAudio.duck(true);
   }
-  function closest(x, y, dir, range, dh) {
-    let target = null,
-      best = Infinity;
-    for (const e of foes) {
-      if (e.hp <= 0) continue;
-      const dx = (e.x - x) * dir,
-        dy = e.y - e.h * 0.48 - y;
-      if (dx < -e.w * 0.4 || dx > range || abs(dy) > dh) continue;
-      let rank = dx + abs(dy) * 0.63;
-      if (rank < best) {
-        best = rank;
-        target = e;
-      }
-    }
-    return target;
-  }
-  function attack(f) {
-    const m = me,
-      x = m.x,
-      d = m.face,
-      y = m.y - (f.id === 9 ? 18 : f.id === 12 ? 53 : 34);
-    const aim = closest(x, y, d, 510, 219);
-    const ang = aim
-      ? Math.atan2(aim.y - aim.h * 0.46 - y, Math.max(4, abs(aim.x - x)))
-      : 0;
-    function shot(speed, angle, r, type, life = 1.05) {
-      shoot(
-        x + d * (f.id === 6 ? 40 : f.id === 4 ? 34 : 19),
-        y,
-        d * speed * Math.cos(angle),
-        speed * Math.sin(angle),
-        r,
-        f.color,
-        f.damage,
-        false,
-        type,
-        life,
-      );
-    }
-    sound(f.sfx, 0.22);
-    switch (f.id) {
-      case 4:
-        shot(490, ang, 9, "fire");
-        break;
-      case 6:
-        for (let a of [-0.18, 0, 0.18]) shot(535, ang + a, 5, "shard");
-        break;
-      case 9:
-        shot(436, ang, 8, "shock");
-        break;
-      case 10:
-        shot(440, ang, 8, "goo");
-        break;
-      case 12:
-        shot(940, ang, 5, "ray", 0.56);
-        break;
-      case 3:
-      case 7:
-      case 13:
-        m.dash = f.id === 3 ? 0.32 : f.id === 7 ? 0.2 : 0.31;
-        m.hit = new Set();
-        break;
-      default: {
-        if (f.id === 8 && m.ground) {
-          shoot(
-            x + d * 30,
-            m.y - 10,
-            d * 369,
-            0,
-            13,
-            f.color,
-            5,
-            false,
-            "wave",
-            0.63,
-          );
-          shake = 4;
-        }
-        if (f.id === 2) m.vx = 335 * d;
-        for (const e of foes) {
-          if (e.hp <= 0) continue;
-          const dx = (e.x - m.x) * d;
-          if (
-            dx > f.reach + e.w * 0.38 ||
-            dx < -e.w * 0.38 - 12 ||
-            e.y - e.h > m.y + 5 ||
-            e.y < m.y - (f.id === 5 ? 99 : 76)
-          )
-            continue;
-          strike(e, f.damage, f.color);
-          if (f.id === 11) m.hp = Math.min(100, m.hp + 4);
-        }
-      }
-    }
-  }
   function heroStep(dt) {
-    const m = me,
-      f = forms[m.form],
-      go = +pressed("ArrowRight", "KeyD") - pressed("ArrowLeft", "KeyA");
-    for (let k of [
-      "cool",
-      "inv",
-      "flash",
-      "swing",
-      "change",
-      "grace",
-      "jump",
-      "dash",
-    ])
-      m[k] = Math.max(0, m[k] - dt);
-    if (tap("ArrowUp", "KeyW", "KeyK")) m.jump = 0.156;
-    if (m.ground) {
-      m.grace = 0.105;
-      m.fly = 0.95;
-    }
-    if (m.jump && m.grace && m.flash < 0.15) {
-      m.ground = false;
-      m.grace = m.jump = 0;
-      m.vy = -f.jump;
-      sound(m.form ? 1 : 0, 0.24);
-      burst(m.x, m.y, lv.accent, 5, 50);
-    }
-    if (
-      (pressed("KeyJ", "Space") || m.buffer > 0) &&
-      !m.cool &&
-      m.flash < 0.11 &&
-      !m.change
-    ) {
-      m.buffer = 0;
-      m.cool = m.rate = f.rate;
-      m.swing = f.rate;
-      m.fired = false;
-    }
-    if (tap("KeyJ", "Space")) m.buffer = 0.14;
-    m.buffer = (m.buffer || 0) - dt;
-    if (m.swing && !m.fired && m.swing <= m.rate * 0.7) {
-      attack(f);
-      m.fired = true;
-    }
-    if (m.dash) {
-      m.vx = m.face * (f.id === 7 ? 782 : 465);
-      for (const e of foes) {
-        if (
-          e.hp <= 0 ||
-          m.hit.has(e) ||
-          abs(e.x - m.x) > e.w * 0.39 + 33 ||
-          e.y - e.h > m.y ||
-          e.y < m.y - 67
-        )
-          continue;
-        m.hit.add(e);
-        strike(e, f.damage, f.color);
-      }
-    } else if (m.flash < 0.15) {
-      if (go && !m.swing) m.face = go;
-      const v = f.speed * go;
-      m.vx += clamp(v - m.vx, -dt * 2500, dt * 2500);
-    }
-    m.x = clamp(m.x + m.vx * dt, battle ? arena + 17 : 14, arena + W - 18);
-    const prior = m.y;
-    m.vy = Math.min(880, m.vy + dt * 1300);
-    if (
-      (f.id === 10 || f.id === 13) &&
-      m.fly > 0 &&
-      pressed("ArrowUp", "KeyW", "KeyK") &&
-      m.vy > -100
-    ) {
-      m.vy = f.id === 10 ? -87 : Math.min(55, m.vy);
-      m.fly -= dt;
-    }
-    m.y += m.vy * dt;
+    const m = me;
+    const prior = Omni.move(m, dt, {
+      foes,
+      pressed,
+      tap,
+      forms,
+      sound,
+      burst,
+      shoot,
+      strike,
+      accent: lv.accent,
+      shake: (v) => (shake = v),
+      left: battle ? arena + 17 : 14,
+      right: arena + W - 18,
+    });
     if (m.y < 79) {
       m.y = 79;
       m.vy = Math.max(m.vy, 0);
@@ -1064,9 +909,12 @@
       me.y > e.y - e.h * 0.82 &&
       me.y - (me.form === 8 ? 29 : 51) < e.y
     ) {
-      if (me.vy > 190 && me.y < e.y - e.h * 0.47 && !b) {
+      if (me.vy > 65 && me.y < e.y - e.h * 0.4 && !b) {
         strike(e, 5, lime);
-        me.vy = -382;
+        me.vy = pressed("ArrowUp", "KeyW", "KeyK") ? -475 : -382;
+        me.inv = Math.max(me.inv, 0.18);
+        me.y = e.y - e.h * 0.84;
+        sound(1, 0.16);
         me.ground = false;
       } else damage(b ? 17 : 9, e.x);
     }
@@ -1506,8 +1354,8 @@
         e.stop > 0 ? "#dcfc5f" : "#92ff33",
       );
   }
-  function player() {
-    const m = me,
+  function player(m = me, tick = t) {
+    const t = tick,
       f = forms[m.form],
       st =
         m.flash > 0.07
@@ -1566,7 +1414,8 @@
       ring(0, -31, 56 * (1 - m.change / 0.32), 10 * m.change, lime);
     c.restore();
   }
-  function drawShot(s) {
+  function drawShot(s, tick = t) {
+    const t = tick;
     const { x, y, r, color } = s;
     c.save();
     c.translate(x, y);
@@ -1726,6 +1575,7 @@
     for (const e of foes) foe(e);
     for (const s of shots) drawShot(s);
     player();
+    Omni.reticle(c, me, t);
     for (const p of fx) {
       c.globalAlpha = 1 - p.age / p.max;
       dot(p.x, p.y, p.r, p.color);
@@ -1947,22 +1797,7 @@
     }
     const f = forms[classicOrder[turn]];
     txt(f.name.toUpperCase(), 44, 366, 20, f.color, "left", "Title");
-    txt(
-      classicPick
-        ? {
-            8: "Onda de impacto",
-            9: "Pulso de energia",
-            11: "Mordida",
-            13: "Avanço espectral",
-          }[f.id] || f.skill
-        : f.skill,
-      44,
-      394,
-      14,
-      ice,
-      "left",
-      "Body",
-    );
+    txt(f.skill, 44, 394, 14, ice, "left", "Body");
     txt(
       classicPick
         ? "SETAS   Selecionar        ENTER   Transformar        TAB   Voltar"
@@ -2255,6 +2090,21 @@
     selectClassic,
     forms,
     drawAlien,
+    sound,
+    configure(options) {
+      opt = options;
+    },
+    paintCampaign(ctx, hero, shots, clock, showPlayer) {
+      const other = c;
+      try {
+        c = ctx;
+        for (const s of shots) drawShot(s, clock);
+        if (showPlayer) player(hero, clock);
+        Omni.reticle(c, hero, clock);
+      } finally {
+        c = other;
+      }
+    },
     get mode() {
       return mode;
     },

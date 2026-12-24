@@ -1,17 +1,17 @@
 Target amd64-unicode
 Unicode True
 !include "LogicLib.nsh"
-Name "Ben 10 — Savage Pursuit HD 3.0 Experimental"
-Caption "Ben 10 — Savage Pursuit HD 3.0 Experimental"
+Name "Ben 10 — Savage Pursuit HD 4.0 Experimental"
+Caption "Ben 10 — Savage Pursuit HD 4.0 Experimental"
 OutFile "vendor/OutputHD.exe"
 RequestExecutionLevel user
 ManifestDPIAware true
 Icon "Ben10.ico"
-VIProductVersion "3.0.0.0"
-VIAddVersionKey "FileVersion" "3.0.0"
-VIAddVersionKey "ProductVersion" "3.0.0"
-VIAddVersionKey "FileDescription" "Ben 10 — Savage Pursuit HD 3.0 Experimental"
-VIAddVersionKey "ProductName" "Ben 10 — Savage Pursuit HD 3.0 Experimental"
+VIProductVersion "4.0.0.0"
+VIAddVersionKey "FileVersion" "4.0.0"
+VIAddVersionKey "ProductVersion" "4.0.0"
+VIAddVersionKey "FileDescription" "Ben 10 — Savage Pursuit HD 4.0 Experimental"
+VIAddVersionKey "ProductName" "Ben 10 — Savage Pursuit HD 4.0 Experimental"
 VIAddVersionKey "LegalCopyright" "Edição de fã • Electron"
 !ifdef QUICK
 SetCompressor zlib

@@ -124,11 +124,10 @@ window.PursuitFX = (() => {
       c.fill();
     }
     if (
-      G.activePlayer === G.PLAYER_HEATBLAST &&
-      !ClassicForms.name &&
+      ClassicForms.id === G.PLAYER_HEATBLAST &&
       frame % 3 === 0
     )
-      sparks(x - dx + rand(-5, 5), y - dy - 91, 1, "fire");
+      sparks(x - dx + rand(-5, 5), y - dy - 71, 1, "fire");
     if (G.world_move && !G.panelWilmutt) {
       for (const m of dust) {
         const u = ((((m.x + t * 6 + dx * m.depth) % 620) + 620) % 620) - 10;

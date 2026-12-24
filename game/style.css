@@ -54,7 +54,7 @@ body:before {
       #a1ff8a19 20px,
       transparent 21px 27px
     ),
-    url(assets/hd/vale.png) center/cover;
+    radial-gradient(ellipse at top, #186852, #06191d 80%);
 }
 button,
 input {
@@ -835,4 +835,221 @@ body.calm * {
   letter-spacing: 0.15em;
   padding: 0.55em 1em;
   clip-path: var(--cut);
+}
+
+/* Campanha clássica. As placas usam os mesmos recortes e a paleta de
+   Operação Mutante. Cada unidade de --px equivale a 1/600 da cena. */
+#view {
+  --px: calc(var(--v) * 0.25);
+  --glass: #06191df3;
+  --ice: #eafffc;
+  --cut-hud: polygon(
+    var(--notch) 0, 100% 0, 100% calc(100% - var(--notch)),
+    calc(100% - var(--notch)) 100%, 0 100%, 0 var(--notch)
+  );
+  --notch: calc(6 * var(--px));
+}
+#view :is(#status, #score, #points button, #route, #boss, #banner, #notice) {
+  background: var(--glass);
+  clip-path: var(--cut-hud);
+  color: var(--ice);
+  filter: none;
+  border: 0;
+  border-radius: 0;
+}
+#view :is(#status, #points, #route, #boss) {
+  font-size: var(--px);
+}
+#view #status {
+  --notch: calc(8 * var(--px));
+  top: 11em;
+  left: 12em;
+  width: 178em;
+  height: 41em;
+}
+#view #watch {
+  width: 36em;
+  height: 37em;
+  left: 2em;
+  top: 2em;
+  background: #345448;
+  color: var(--green);
+  padding: 1.6em;
+  filter: none;
+  clip-path: var(--cut-hud);
+}
+#view #watch:hover {
+  background: var(--green);
+  color: var(--ice);
+}
+#view #watch svg {
+  display: block;
+  transition: transform 0.16s;
+}
+#view #watch:hover svg {
+  transform: scale(1.07);
+}
+#view :is(#name, #life) {
+  top: calc(5.5 * var(--px));
+  background: none;
+  padding: 0;
+  transform: none;
+  font: calc(11.65 * var(--px))/1 Title;
+  letter-spacing: 0.025em;
+  white-space: nowrap;
+}
+#view #name {
+  left: calc(45 * var(--px));
+  color: var(--green);
+}
+#view #life {
+  left: auto;
+  right: calc(9 * var(--px));
+  font: calc(11 * var(--px))/1 Digits;
+  color: var(--ice);
+}
+#view #life b {
+  font-weight: normal;
+}
+#view #life span {
+  color: var(--ice);
+  padding-right: 0.1em;
+}
+#view :is(#health, #charge, #bossHealth, #progress) {
+  padding: 0;
+  transform: none;
+  background: #365053;
+  border: none;
+  box-shadow: none;
+}
+#view :is(#health, #charge) {
+  left: 45em;
+  width: 124em;
+}
+#view #health {
+  top: 21em;
+  height: 7.5em;
+}
+#view #health i {
+  background: var(--green);
+  box-shadow: inset 0 1.7em #ffffff6b;
+}
+#view #charge {
+  top: 31.5em;
+  height: 3em;
+  background: #456065;
+}
+#view #charge i {
+  background: #76e6ea;
+}
+#view #points {
+  top: 11em;
+  right: 12em;
+  gap: 5em;
+}
+#view #score {
+  display: flex;
+  align-items: center;
+  gap: 0.72em;
+  height: calc(29 * var(--px));
+  padding: 0 1em;
+  font: calc(11 * var(--px))/1 Digits;
+  letter-spacing: 0.02em;
+  text-shadow: none;
+  -webkit-text-stroke: 0;
+  transform: none;
+}
+#view #score::before {
+  content: "PTS";
+  font: 0.94em/1 Cond;
+  color: var(--green);
+}
+#view #points button {
+  width: calc(29 * var(--px));
+  height: calc(29 * var(--px));
+  font-size: calc(15 * var(--px));
+}
+#view #points button:is(:hover, :focus-visible) {
+  color: #06191d;
+  background: var(--green);
+}
+#view #route {
+  bottom: 11em;
+  left: 12em;
+  width: 158em;
+  height: 25em;
+  gap: 8em;
+  padding: 0 10em;
+}
+#view #progress {
+  height: 3em;
+  background: #ffffff44;
+}
+#view #progress :is(b, em) {
+  width: 8em;
+  height: 8em;
+  border-width: 1.5em;
+  border-color: #06191d;
+}
+#view #progress em {
+  background: #ff6549;
+  width: 10em;
+  height: 10em;
+}
+#view #goal {
+  transform: translateY(-0.18em);
+  font: calc(15 * var(--px))/1 Body;
+  -webkit-text-stroke: 0;
+}
+#view #boss {
+  bottom: 10em;
+  left: 25%;
+  width: 50%;
+  height: 31em;
+  flex-direction: column-reverse;
+  align-items: stretch;
+  justify-content: center;
+  gap: 4em;
+  padding: 0 12em;
+}
+#view #boss span {
+  font: calc(11 * var(--px))/1 Cond;
+  letter-spacing: 0.045em;
+  color: var(--ice);
+  text-shadow: none;
+}
+#view #boss::before {
+  content: "CHEFE";
+  position: absolute;
+  top: calc(5.5 * var(--px));
+  right: calc(12 * var(--px));
+  font: calc(10 * var(--px))/1 Cond;
+  color: #ffb261;
+  letter-spacing: 0.07em;
+}
+#view #bossHealth {
+  position: relative;
+  inset: auto;
+  height: 5em;
+  background: #522d3f;
+}
+#view #bossHealth i {
+  background: #ff6549;
+}
+#view #bossHealth::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to right, transparent 32%, #06191d 32% 32.7%, transparent 32.7% 65%, #06191d 65% 65.7%, transparent 65.7%);
+}
+#view #banner strong {
+  color: var(--green);
+  font: 1.52em/1.32 Title;
+  letter-spacing: 0.025em;
+}
+#view #banner small {
+  color: var(--ice);
+}
+#view #notice {
+  bottom: 10.5%;
 }

@@ -28,10 +28,10 @@ if (!fs.existsSync(target) || fs.statSync('Ben10.ico').mtimeMs < fs.statSync('ic
     ResEdit.Resource.IconGroupEntry.replaceIconsForResource(res.entries, group.id, group.lang, icons)
   }
   for (const ver of ResEdit.Resource.VersionInfo.fromEntries(res.entries)) {
-    ver.setFileVersion(3,0,0,0,1033)
-    ver.setProductVersion(3,0,0,0,1033)
+    ver.setFileVersion(4,0,0,0,1033)
+    ver.setProductVersion(4,0,0,0,1033)
     for(const lang of ver.getAllLanguagesForStringValues()) {
-      ver.setStringValues(lang, { FileDescription:'Ben 10 — Savage Pursuit HD 3.0 Experimental', ProductName:'Ben 10 — Savage Pursuit HD 3.0 Experimental',
+      ver.setStringValues(lang, { FileDescription:'Ben 10 — Savage Pursuit HD 4.0 Experimental', ProductName:'Ben 10 — Savage Pursuit HD 4.0 Experimental',
         InternalName:'Ben10', OriginalFilename:'Ben10.exe', CompanyName:'', LegalCopyright:'Edição de fã • Electron' })
     }
     ver.outputToResourceEntries(res.entries)

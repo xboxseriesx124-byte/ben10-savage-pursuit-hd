@@ -1,7 +1,7 @@
 {
   "name": "savage-pursuit-remaster",
   "productName": "Ben 10 — Savage Pursuit",
-  "version": "3.0.0-experimental.1",
+  "version": "4.0.0-experimental.1",
   "private": true,
   "main": "main.cjs"
 }

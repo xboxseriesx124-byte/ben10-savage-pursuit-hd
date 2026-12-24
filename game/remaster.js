@@ -122,6 +122,7 @@
   }
   function apply() {
     BenAudio.set(opts);
+    Frontier.configure(opts);
     HDCharacters.enabled = !!opts.hd;
     document.body.classList.toggle("calm", !opts.fx);
     $("#footer [data-go=mute] use").setAttribute(
@@ -129,12 +130,8 @@
       opts.muted ? "#silent" : "#speaker",
     );
     fit();
-    if (worldArt?.image?.game) {
-      worldArt.original.forEach((img) => (img.visible = !opts.hd));
-      worldArt.image.visible = worldArt.haze.visible = opts.hd;
-    }
-    if (playing)
-      game.canvas.style.filter = opts.hd ? "saturate(1.13) contrast(1.04)" : "";
+    worldArt?.draw(opts.hd, opts.fx);
+    if (playing) game.canvas.style.filter = "";
     write("options", opts);
   }
   function best() {
@@ -186,162 +183,7 @@
     gl.getExtension("WEBGL_lose_context")?.loseContext();
     return useCanvas ? Phaser.CANVAS : Phaser.AUTO;
   }
-  // Build the arena decks from the original floor rectangles. The glow and
-  // rims may extend below them, but each top edge is also the landing plane.
-  function arena(group, classic, rects) {
-    const forest = G.level === 2;
-    const image = game.make.image(0, 0, forest ? "bosque" : "gruta");
-    image.width = 600;
-    image.height = 400;
-    group.addChild(image);
-    const art = game.make.graphics(0, 0);
-    group.addChild(art);
-    function poly(color, ...points) {
-      art.beginFill(color);
-      art.drawPolygon(...points);
-      art.endFill();
-    }
-    function rect(color, x, y, w, h) {
-      art.beginFill(color);
-      art.drawRect(x, y, w, h);
-      art.endFill();
-    }
-    function disc(color, x, y, r) {
-      art.beginFill(color);
-      art.drawCircle(x, y, r * 2);
-      art.endFill();
-    }
-    for (const [x, y, w] of rects) {
-      const r = x + w;
-      poly(
-        0x071a18,
-        x - 1,
-        y - 2,
-        r + 1,
-        y - 2,
-        r + 4,
-        y + 6,
-        r - 4,
-        y + 17,
-        x + 4,
-        y + 17,
-        x - 4,
-        y + 6,
-      );
-      if (forest) {
-        poly(
-          0x603415,
-          x,
-          y,
-          r,
-          y,
-          r + 2,
-          y + 6,
-          r - 6,
-          y + 15,
-          x + 6,
-          y + 15,
-          x - 2,
-          y + 6,
-        );
-        const n = 6,
-          step = (w - 4) / n;
-        for (let i = 0; i < n; i++) {
-          const u = x + 2 + step * (i + 0.5),
-            v = y + 10;
-          poly(
-            0x946520,
-            u - step * 0.41,
-            y,
-            u + step * 0.41,
-            y,
-            u + step * 0.5,
-            y + 8,
-            u - step * 0.5,
-            y + 8,
-          );
-          disc(0x241c11, u, v, step * 0.485);
-          disc(0xd89340, u, v, step * 0.375);
-          disc(0x7e441a, u, v, step * 0.244);
-          disc(0xffcc69, u, v, step * 0.17);
-        }
-        poly(
-          0x38741e,
-          x,
-          y,
-          r,
-          y,
-          r + 1,
-          y + 5,
-          r - 9,
-          y + 4,
-          r - 10,
-          y + 11,
-          r - 12,
-          y + 5,
-          x + 22,
-          y + 5,
-          x + 19,
-          y + 9,
-          x + 16,
-          y + 5,
-          x + 9,
-          y + 5,
-          x + 7,
-          y + 13,
-          x + 5,
-          y + 5,
-          x - 1,
-          y + 5,
-        );
-        rect(0xbadf38, x, y, w, 2.5);
-        rect(0xfff292, x + 3, y, w * 0.36, 1);
-      } else {
-        poly(
-          0x25444a,
-          x,
-          y,
-          r,
-          y,
-          r + 2,
-          y + 6,
-          r - 5,
-          y + 15,
-          x + 5,
-          y + 15,
-          x - 2,
-          y + 6,
-        );
-        poly(
-          0x476769,
-          x,
-          y + 1,
-          r,
-          y + 1,
-          r + 1,
-          y + 5,
-          r - 3,
-          y + 9,
-          x + 6,
-          y + 9,
-          x - 2,
-          y + 5,
-        );
-        rect(0x98e5cd, x, y, w, 2);
-        rect(0x092128, x + 6, y + 6, w - 12, 5);
-        rect(0x3affdd, x + 8, y + 7, w - 16, 1.7);
-        for (const u of [x + 10, x + w / 2, r - 10]) {
-          poly(0x142c32, u - 8, y + 8, u, y + 1, u + 8, y + 8, u, y + 15);
-          poly(0x2ed1c2, u - 4, y + 8, u, y + 4, u + 4, y + 8, u, y + 12);
-          disc(0xcefff9, u, y + 7.5, 1.3);
-        }
-      }
-    }
-    classic.visible = !opts.hd;
-    image.visible = art.visible = opts.hd;
-    worldArt = { original: [classic], image, haze: art };
-  }
-  window.Remaster = { clock, resolution, checkpoint, renderer, arena };
+  window.Remaster = { clock, resolution, checkpoint, renderer };
   window.addEventListener("resize", fit);
   function setMode(which) {
     panel = which;
@@ -393,8 +235,14 @@
     )
       return;
     const a = G.player?.action;
-    if (!a?.onground || a.shooting || !G.playerActiveChange) {
-      notify("Pouse e aguarde a recarga do Omnitrix.", 1700);
+    if (
+      !a ||
+      !G.mode_collision ||
+      !G.playerActiveChange ||
+      G.actionEndEscene ||
+      G.pieceModulator
+    ) {
+      notify("Omnitrix indisponível durante a transição.", 1300);
       return;
     }
     setMode("frontier");
@@ -435,6 +283,7 @@
     events.clear();
     ClassicForms.clear();
     playing = false;
+    worldArt?.close();
     worldArt = null;
     game.state.start("MainMenu", true);
     setMode("loading");
@@ -493,9 +342,9 @@
         sub = "BEN 10  /  MANUAL";
         text =
           "<p>Recupere as peças do Transmodulador antes do Dr. Animal. Derrote o chefe e volte para a Lata Velha. Colete cartas para ganhar pontos e vidas.</p>" +
-          '<div class="grid"><div><kbd>A</kbd><kbd>D</kbd> ou ← → &nbsp; Mover</div><div><kbd>W</kbd> ou ↑ &nbsp; Pular</div><div><kbd>Espaço</kbd> ou J &nbsp; Atacar</div><div><kbd>Esc</kbd> Pausar</div></div>' +
-          "<p>No chão, aperte <b>Tab</b> para ver os 12 aliens. Segure <b>Z</b> e escolha uma direção para a troca rápida. Aperte <b>0</b> para voltar ao Ben.</p>" +
-          '<div class="grid"><div><kbd>1</kbd> ↑ Chama</div><div><kbd>2</kbd> → Bala de Canhão</div><div><kbd>3</kbd> ↓ Besta</div><div><kbd>4</kbd> ← Cipó Selvagem</div></div>' +
+          '<div class="grid"><div><kbd>A</kbd><kbd>D</kbd> ou ← → &nbsp; Mover</div><div><kbd>W</kbd>, K ou ↑ &nbsp; Pular</div><div><kbd>Espaço</kbd> ou J &nbsp; Atacar</div><div><kbd>Esc</kbd> Pausar</div></div>' +
+          "<p>Use <b>Z</b> ou <b>Tab</b> para escolher um alien, inclusive no ar. <b>0</b> volta ao Ben. Segure <b>J</b> para repetir o ataque. A mira verde indica o alvo automático. Pule sobre inimigos comuns para quicar.</p>" +
+          '<div class="grid"><div><kbd>1</kbd> Chama</div><div><kbd>2</kbd> Bala de Canhão</div><div><kbd>3</kbd> Besta</div><div><kbd>4</kbd> Cipó Selvagem</div></div>' +
           "<p><b>5</b> Diamante · <b>6</b> XLR8 · <b>7</b> Quatro Braços · <b>8</b> Massa Cinzenta · <b>9</b> Insectoide · <b>Q</b> Aquático · <b>E</b> Ultra T · <b>R</b> Fantasmático. Na Operação Mutante, abra o seletor com <b>Z</b>.</p>" +
           '<p><b>Controle</b> &nbsp; Analógico ou direcional para mover, A para pular, X para atacar, Y abre os 12 aliens. Start pausa o jogo.</p><div class="row">' +
           btn("Prólogo original", "comic") +
@@ -722,7 +571,7 @@
       if (e.ctrlKey || e.altKey || e.metaKey) return;
       if (panel === "frontier") return;
       const key = e.code;
-      if (panel === "game" && key === "Tab") {
+      if (panel === "game" && (key === "Tab" || key === "KeyZ")) {
         e.preventDefault();
         e.stopImmediatePropagation();
         if (!e.repeat) openRoster();
@@ -828,26 +677,43 @@
     showMenu();
     P.SoundMixer.play("snd_loop_menu", 0.3, true);
   };
-  // Keep the original tile coordinates and collision tests. Follow a jump
-  // vertically with a short lag, clamped to keep the landing area in view.
+  // Follow the landing line, with look-ahead reversed on the return run.
   const move = P.TactionPlayer.prototype.moveWorld;
   P.TactionPlayer.prototype.moveWorld = function () {
-    const y0 = G.world._y;
-    move.call(this);
-    if (G.world.height <= 400 || G.levelChanging || !G.mode_collision) return;
-    const target = G.world._y,
-      delta = target - y0;
-    if (Math.abs(delta) > 175 || !this.mPlayer._hasCamera) {
-      this.mPlayer._hasCamera = true;
-      return;
-    }
-    const maxLag = delta > 0 ? 88 : 49;
-    const offset = Math.min(
-      maxLag,
-      Math.abs(delta) * (this.onground ? 0.72 : 0.87),
+    if (G.world.height <= 400 || G.levelChanging || !G.mode_collision)
+      return move.call(this);
+    const world = G.world,
+      p = this.mPlayer,
+      cam = p._follow || {};
+    const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+    this.x = clamp(this.x, p.x_limit_lf, p.x_limit_rg);
+    const targetX = clamp(
+      this.x - (G.bossReturn ? 368 : 232),
+      0,
+      world.width - 600,
     );
-    G.world._y = target - Math.sign(delta) * Math.floor(offset);
-    this.mPlayer._y = Math.floor(this.y + G.world._y);
+    const targetY = clamp(this.y - 302, 0, world.height - 400);
+    const snap =
+      !p._follow ||
+      Math.abs(cam.x - targetX) > 166 ||
+      Math.abs(cam.y - targetY) > 236;
+    cam.x = snap
+      ? targetX
+      : cam.x + (targetX - cam.x) * (1 - Math.exp(-9 / 60));
+    if (snap) cam.y = targetY;
+    else {
+      const follow = this.onground ? 0.27 : this.dy > 0 ? 0.112 : 0.047;
+      cam.y = clamp(
+        cam.y + (targetY - cam.y) * follow,
+        this.y - 338,
+        this.y - 100,
+      );
+    }
+    p._follow = cam;
+    world._x = -Math.round(clamp(cam.x, 0, world.width - 600));
+    world._y = -Math.round(clamp(cam.y, 0, world.height - 400));
+    p._x = Math.round(this.x + world._x);
+    p._y = Math.round(this.y + world._y);
   };
   const gameCreate = scene.create;
   scene.create = function () {
@@ -884,6 +750,7 @@
   scene.shutdown = function () {
     events.clear();
     ClassicForms.clear();
+    worldArt?.close();
     worldArt = null;
     playing = false;
     game.input.keyboard.onDownCallback = game.input.keyboard.onUpCallback =
@@ -896,7 +763,7 @@
   P.HUD.prototype.showHint = function (number) {
     if (number === 5)
       notify(
-        "Minas! Use o Besta (3) e segure o ataque para localizá-las.",
+        "Minas! Use o Besta (3) para revelá-las ou destrua-as à distância.",
         4400,
       );
     else pause();
@@ -909,6 +776,7 @@
   G.createGame = function () {
     G.actionEndEscene = null;
     G.playerTemp = 0;
+    G.infiniteTransformation = true;
     G.alertPanelWildmutt = false;
     G.pieceModulator = null;
     G.activePanelChange = false;
@@ -928,6 +796,7 @@
       if (state.cards?.length && (back || boss))
         G.mzCoins = state.cards.map((c) => [null, ...c]);
     }
+    worldArt?.close();
     worldArt = null;
     originalCreate.call(this);
     if (state?.checkpoint && !boss) {
@@ -946,21 +815,7 @@
     }
     G.player.action.moveWorld();
     P.BaseGame.instance._hud._blackDick.exists = false;
-    if (G.world_move) {
-      const root = G.world_move.mGpx,
-        original = root.children.slice();
-      const key = G.level < 4 ? "vale" : "ruinas";
-      const image = game.make.image(0, 0, key);
-      image.width = 1200;
-      image.height = 800;
-      root.addChild(image);
-      const haze = game.make.graphics(0, 0);
-      haze.beginFill(G.level < 4 ? 0xe9f6cb : 0xffd9ae, 0.17);
-      haze.drawRect(0, 0, 1200, 800);
-      haze.endFill();
-      root.addChild(haze);
-      worldArt = { image, haze, original };
-    }
+    worldArt = Landscape.create(game);
     BenAudio.stopEffects();
     PursuitFX.reset();
     apply();
@@ -980,7 +835,7 @@
     storeProgress(state?.checkpoint || false);
     if (!state?.checkpoint && G.level === 1)
       notify(
-        "A / D  Mover　  •　  W  Pular　  •　  Espaço  Atacar　  •　  Tab  Omnitrix",
+        "A / D   Mover   •   W   Pular   •   J   Atacar   •   Z   Omnitrix",
         5500,
       );
   };
@@ -1028,8 +883,7 @@
       h.penaltyStatus ? "RECARGA" : ClassicForms.name || names[G.activePlayer],
     );
     bars.health.style.transform = "scaleX(" + G.playerEnergyLife / 100 + ")";
-    bars.charge.style.transform =
-      "scaleX(" + Math.max(0, h._mana.scale.x) + ")";
+    bars.charge.style.transform = "scaleX(" + ClassicForms.ready + ")";
     bars.charge.style.background = h.penaltyStatus ? "#ff735a" : "";
     const battle = [2, 5].includes(G.level),
       returning = [3, 6].includes(G.level);
@@ -1069,13 +923,7 @@
   scene.update = function () {
     update.call(this);
     if (!playing || game.paused || !G.game || !G.player || !G.world) return;
-    if (worldArt && opts.hd && G.world_move?.mGpx && G.world.height > 400) {
-      const pos = Math.max(
-        0,
-        Math.min(1, -G.world._y / (G.world.height - 400)),
-      );
-      G.world_move.mGpx.y = -(pos * 68 + 332 * Math.pow(pos, 5));
-    }
+    worldArt?.draw(opts.hd, opts.fx);
     updateHUD(this);
     ClassicForms.tick(opts.hd);
     PursuitFX.tick(G, opts.fx && !G.levelChanging && !G.activePanelChange);
