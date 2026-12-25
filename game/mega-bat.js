@@ -1,4 +1,4 @@
-/* Morcego Mutante. The wrist and individual wing fingers move on separate
+/* Mutant Bat. The wrist and individual wing fingers move on separate
    arcs so the membrane opens on the downstroke and folds on the return. */
 (() => {
   "use strict";

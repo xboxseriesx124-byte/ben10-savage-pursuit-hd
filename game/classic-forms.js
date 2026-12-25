@@ -1,6 +1,6 @@
 /* Campaign bridge. The legacy world still advances the enemies, hazards,
    stage progression and cinematics. Player motion and attacks run in Omni
-   with the exact Operação Mutante form table and a 1/60 s simulation step. */
+   with the exact Operation Mutant form table and a 1/60 s simulation step. */
 (() => {
   "use strict";
   const P = TProject,
@@ -25,6 +25,7 @@
     avatar = null;
   }
   function clear() {
+    Wrist.reset();
     reveal();
     owner = hero = standing = null;
     clock = 0;
@@ -104,10 +105,12 @@
       G.playerTemp = rig;
       G.player.activeActionPlayer();
     }
+    Omni.cancelRoll(hero);
+    hero.previous = hero.form;
     hero.form = index;
-    hero.change = 0.27;
+    hero.change = Omnitrix.active ? 0.075 : 0.27;
     hero.dash = hero.swing = 0;
-    hero.cool = 0.13;
+    hero.cool = Omnitrix.active ? 0.04 : 0.13;
     hero.rate = 0.27;
     hero.lock = null;
     if (input.pressed("Space")) hero.buffer = 0.4;
@@ -304,7 +307,7 @@
       m.y = 64;
     }
     // The original high cliffs are solid. Thin ledges are one-way, like
-    // Operação Mutante, so a jump from below never sticks in an elevator.
+    // Operation Mutant, so a jump from below never sticks in an elevator.
     for (const s of surfaces) {
       if (s.thin || m.y <= s.y + 5 || m.y >= s.y + s.h - 1 || fromY < s.y + 3)
         continue;
@@ -386,13 +389,15 @@
       strike,
       accent: "#baff14",
       shake: () => burst(m.x, m.y, "#fc8448", 12, 140),
-      strafe: true,
+      autoFire: Remaster.autoFire,
       left: p.x_limit_lf,
       right: p.x_limit_rg,
       vertical: arena ? 1.13 : 1.42,
     });
     input.consume();
     contacts(m, oldX, oldY, foes);
+    Omni.animate(m, forms[m.form], oldX, dt);
+    Wrist.step(m, dt, "story");
     projectiles(foes);
     if (m.hp > G.playerEnergyLife)
       G.game.updateEnergyLife(m.hp - G.playerEnergyLife);
@@ -405,7 +410,7 @@
     a.mDir = m.face > 0 ? G.DIR_RIGHT : G.DIR_LEFT;
     a.shooting = !!m.swing;
     a.mSpecial = !!m.dash;
-    const walk = Math.abs(m.vx) > 28,
+    const walk = m.motion.state === "move",
       side = m.face > 0 ? "RIGHT" : "LEFT";
     a.state =
       G[
@@ -467,7 +472,7 @@
     const p = G.player;
     if (!p?.action) return;
     if (owner !== p) attach(p);
-    const z = hd ? 3 : 2;
+    const z = hd && !TouchPad.enabled ? 3 : 2;
     if (canvas.width !== 600 * z) {
       canvas.width = 600 * z;
       canvas.height = 400 * z;
@@ -484,14 +489,13 @@
       reveal();
       return;
     }
-    const show = hd || forms[hero.form].id > 5;
-    if (show) {
-      avatar = p._playerDBSprite;
-      avatar.visible = false;
-    } else reveal();
+    // A single playable rig is required for simultaneous upper and lower
+    // body tracks. The classic graphics option still changes scenery and NPCs.
+    avatar = p._playerDBSprite;
+    avatar.visible = false;
     c.save();
     c.translate(G.world._x, G.world._y);
-    Frontier.paintCampaign(c, hero, shots, clock, show);
+    Frontier.paintCampaign(c, hero, shots, clock, true);
     for (const d of dust) {
       c.globalAlpha = 1 - d.age / d.max;
       c.fillStyle = d.color;
@@ -503,6 +507,9 @@
   }
   window.ClassicForms = {
     choose,
+    quick() {
+      if (Omnitrix.active && hero) choose(hero.previous ?? (hero.form ? 0 : 1));
+    },
     clear,
     tick,
     supportedBy(p) {
@@ -513,6 +520,32 @@
     },
     get id() {
       return hero ? forms[hero.form].id : 1;
+    },
+    get form() {
+      return hero?.form ?? 0;
+    },
+    get watchAvailable() {
+      return !!(
+        hero &&
+        !G.actionEndEscene &&
+        !G.pieceModulator &&
+        G.playerActiveChange &&
+        !G.playerTemp &&
+        G.playerAlive &&
+        G.mode_collision &&
+        !G.pause &&
+        !G.levelChanging
+      );
+    },
+    get canRoll() {
+      return !!(hero && hero.form === 0 && hero.ground);
+    },
+    get viewportPosition() {
+      const p = G.player;
+      return p ? { x: p._x / 600, y: p._y / 400 } : null;
+    },
+    get dodgeReady() {
+      return Omni.dodgeReady(hero);
     },
     get ready() {
       return hero ? clamp(1 - hero.cool / hero.rate, 0, 1) : 1;

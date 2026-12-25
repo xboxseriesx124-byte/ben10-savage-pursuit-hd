@@ -1,5 +1,5 @@
-/* Original articulated side poses based on the supplied Ultra T and
-   Fantasmático sheets. Coordinates are logical game units, facing right. */
+/* Original articulated side poses based on the supplied Upgrade and
+   Ghostfreak sheets. Coordinates are logical game units, facing right. */
 (() => {
   "use strict";
   const ink = "#090b18",
@@ -70,27 +70,44 @@
     }
     return { paint, flat, line, dot, grad, joint, badge };
   }
-  function upgrade(c, t, mode, k, p) {
+  function upgrade(c, t, mode, k, p, motion) {
     const { paint, flat, line, dot, grad, joint, badge } = p;
-    const run = mode === "move",
-      jump = mode === "jump",
-      fall = mode === "fall",
+    const landing = motion?.landing ?? 0,
+      apex = motion?.apex ?? 0;
+    const gait = mode === "hurt" ? mode : (motion?.state ?? mode),
+      run = gait === "move" ? smooth(motion?.speed ?? 1) : 0,
+      jump = gait === "jump",
+      fall = gait === "fall",
+      drop =
+        motion && (jump || fall)
+          ? (fall ? 0.4 : 0) + (fall ? 0.6 : 0.4) * smooth(motion.airQ ?? 0)
+          : +fall,
       hurt = mode === "hurt";
     const shot = mode === "attack",
       snap = shot
         ? smooth((k - 0.16) / 0.2) * (1 - smooth((k - 0.69) / 0.31))
         : 0;
     const wind = shot ? sin(PI * smooth(k / 0.29)) : 0;
-    const cycle = t * 13.1,
+    const cycle = motion?.phase ?? t * 13.1,
       rock = sin(t * 3.5);
     const hipX = (hurt ? -4 : run ? -1 : 0) - 2 * wind;
     const hipY =
-      (run ? -24.5 + 1.5 * cos(2 * cycle) : -26 + 0.62 * rock) +
+      -26 +
+      0.62 * rock * (1 - run) +
+      run * (1.5 + 1.5 * cos(2 * cycle)) +
+      5.1 * landing -
+      1.6 * apex +
       2.7 * snap -
       1.5 * wind +
       (hurt ? 3 : 0);
     const shoulderX =
-      3 + 5 * run - 8 * hurt + 2 * jump - 2 * fall - 5 * wind + 4 * snap;
+      3 +
+      5 * run -
+      8 * hurt +
+      (jump || fall ? 2 - 4 * drop : 0) +
+      2.6 * landing -
+      5 * wind +
+      4 * snap;
     const shoulderY =
       hipY - 24 + 2.2 * run + 2.3 * snap + 1.4 * hurt + rock * 0.5;
     const pulse = 0.5 + 0.5 * sin(6 * t);
@@ -109,16 +126,13 @@
       let x1 = sign * (11 + 3 * snap),
         y1 = -5.15;
       if (run) {
-        x1 = 16 * cos(phase) - 3;
-        y1 -= 12 * swing;
+        x1 += (16 * cos(phase) - 3 - x1) * run;
+        y1 -= 12 * swing * run;
       }
-      if (jump) {
-        x1 = front ? -13 : 9;
-        y1 = front ? -9 : -14;
-      }
-      if (fall) {
-        x1 = front ? -8 : 10;
-        y1 = front ? -9 : -5.25;
+      if (jump || fall) {
+        x1 = front ? -13 + 5 * drop : 9 + drop;
+        y1 = (front ? -9 : -14 + 8.75 * drop) - (front ? 5.5 : 3.1) * apex;
+        x1 += 4 * apex;
       }
       if (hurt) x1 = sign * 10 + 1;
       const dx = x1 - x0,
@@ -160,18 +174,20 @@
     }
     function arm(front) {
       const side = front ? -1 : 1;
-      const swing = run ? 0.77 * cos(cycle) * side : 0.045 * sin(3 * t + side);
+      const swing = run
+        ? 0.77 * cos(cycle) * side * run * (1 - 0.57 * snap)
+        : 0.045 * sin(3 * t + side);
       let upper = front ? 0.49 : -0.48,
         lower = front ? -0.12 : 0.21;
       upper += swing + side * 0.22 * wind + (front ? 0.27 : -0.48) * snap;
       lower += swing * 0.7 - 0.28 * run + (front ? 0.46 : -0.29) * snap;
-      if (jump) {
-        upper = front ? 1 : -1.55;
-        lower = front ? 0.64 : -2.14;
-      }
-      if (fall) {
-        upper = front ? 1.13 : -1.07;
-        lower = front ? 0.46 : -0.27;
+      if (jump || fall) {
+        upper =
+          (front ? 1 + 0.13 * drop : -1.55 + 0.48 * drop) +
+          (front ? 0.17 : -0.21) * snap;
+        lower =
+          (front ? 0.64 - 0.18 * drop : -2.14 + 1.87 * drop) +
+          (front ? 0.27 : -0.14) * snap;
       }
       if (hurt) {
         upper -= 0.6;
@@ -349,23 +365,34 @@
     c.restore();
     c.restore();
   }
-  function ghost(c, t, mode, k, p) {
+  function ghost(c, t, mode, k, p, motion) {
     const { paint, flat, line, dot, grad, joint, badge } = p;
-    const swim = mode === "move",
-      up = mode === "jump",
-      down = mode === "fall",
+    const landing = motion?.landing ?? 0,
+      apex = motion?.apex ?? 0;
+    const gait = mode === "hurt" ? mode : (motion?.state ?? mode),
+      swim = gait === "move" ? smooth(motion?.speed ?? 1) : 0,
+      air = gait === "jump" || gait === "fall",
+      down =
+        motion && air
+          ? (gait === "fall" ? 0.4 : 0) +
+            (gait === "fall" ? 0.6 : 0.4) * smooth(motion.airQ ?? 0)
+          : +(gait === "fall"),
+      up = +air - down,
       hurt = mode === "hurt";
     const dive =
       mode === "attack"
         ? smooth((k - 0.12) / 0.24) * (1 - smooth((k - 0.59) / 0.41))
         : 0;
     const wind = mode === "attack" ? sin(PI * smooth(k / 0.25)) : 0;
+    const cycle = swim && motion ? motion.phase : t * 4.25;
     const drift = sin(t * 3.45),
-      wave = sin(t * 4.25),
-      tide = cos(t * 4.25);
+      wave = sin(cycle),
+      tide = cos(cycle);
     const tilt =
       0.08 +
-      0.24 * swim -
+      0.24 * swim +
+      0.1 * landing -
+      0.12 * apex -
       0.18 * up +
       0.35 * down -
       0.34 * hurt +
@@ -378,19 +405,19 @@
       const spine = [],
         outer = [],
         inner = [];
-      const sweep = swim * 9 + dive * 8 - 3 * down;
+      const sweep = swim * 9 + dive * 8 - 3 * down + 4 * apex + 6 * landing;
       for (let i = 0; i <= 32; i++) {
         const u = i / 32;
         const x =
           -1.8 +
           (1.4 * wave - 9 - sweep) * u +
-          sin(u * 9 - 1.55 + t * 4) * u * 3.4;
+          sin(u * 9 - 1.55 + (swim && motion ? cycle : t * 4)) * u * 3.4;
         const y =
           13.5 +
           20.6 * u -
           1.8 * u * u -
           sweep * u * 0.36 +
-          1.75 * cos(6 * u + t * 4) * u;
+          1.75 * cos(6 * u + (swim && motion ? cycle : t * 4)) * u;
         spine.push([x, y]);
       }
       for (let i = 0; i < spine.length; i++) {
@@ -521,7 +548,7 @@
     }
     joint(
       -0.6 + drift * 1.1 - 4 * wind,
-      -36 + 2 * drift - 2 * up - 3 * down + 1.5 * swim,
+      -36 + 2 * drift - 2 * up - 3 * down + 1.5 * swim + 4 * landing - 2 * apex,
       tilt,
     );
     arm(false);
@@ -581,11 +608,11 @@
     c.restore();
     c.restore();
   }
-  window.paintSetC = function (c, id, t, state, progress = 0) {
+  window.paintSetC = function (c, id, t, state, progress = 0, motion) {
     c.save();
     c.lineCap = c.lineJoin = "round";
-    if (id === 12) upgrade(c, t, state, progress, painter(c));
-    if (id === 13) ghost(c, t, state, progress, painter(c));
+    if (id === 12) upgrade(c, t, state, progress, painter(c), motion);
+    if (id === 13) ghost(c, t, state, progress, painter(c), motion);
     c.restore();
   };
 })();

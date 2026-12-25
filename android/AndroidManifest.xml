@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="br.com.savagepursuit.hd"
+    android:versionCode="50201"
+    android:versionName="5.2.0-experimental.1">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
+    <application android:label="Ben 10 • Savage Pursuit HD"
+        android:allowBackup="false" android:usesCleartextTraffic="false"
+        android:icon="@mipmap/launcher" android:appCategory="game"
+        android:enableOnBackInvokedCallback="true"
+        android:theme="@style/Game" android:hardwareAccelerated="true">
+        <activity android:name=".MainActivity" android:exported="true"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenLayout|screenSize|smallestScreenSize|keyboardHidden|keyboard|navigation|uiMode|density"
+            android:resizeableActivity="true" android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

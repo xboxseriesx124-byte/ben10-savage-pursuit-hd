@@ -33,6 +33,7 @@ def run(style):
   for stage in data:
    assert stage['mode']=='win' and stage['dna']==3 and stage['bossPhases']==[1,2,3],stage
    print(stage['map'],stage['mode'],stage['score'],flush=True)
+  assert page.evaluate('Omnitrix.dna===18 && Omnitrix.unlocked && !Omnitrix.active')
   page.screenshot(path='final.png')
   assert not errors, errors[:5]
   b.close()

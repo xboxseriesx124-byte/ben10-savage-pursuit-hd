@@ -107,6 +107,12 @@ if __name__=='__main__':
  ev('hop(G.world.width-110,960)')
  boss(5)
  chase(6)
+ expect("Omnitrix.unlocked && !Omnitrix.active")
+ page.locator('button[data-go=expedition]').click()
+ expect("Frontier.mode==='map'")
+ ms(550)
+ Path("qa").mkdir(exist_ok=True)
+ page.screenshot(path="qa/sector2.jpg")
  assert len(errors)==0,errors[:5]
  print("FULL FLOW PASSED")
  b.close()

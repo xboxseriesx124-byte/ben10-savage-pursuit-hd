@@ -129,12 +129,13 @@ window.paintSetA = (() => {
     let X = far ? 21 : -19,
       Y = far ? -3 : -0.2;
     if (m.run) {
-      X = side * (9 - 21 * m.wave);
-      Y = -11 + 6 * side * m.wave;
+      X = mix(X, side * 9, m.run) - side * 21 * m.wave;
+      Y = mix(Y, -11, m.run) + 6 * side * m.wave;
     }
     if (m.air) {
       X = side * 24 - 4;
       Y = far ? -26 + m.drop * 15 : -10 - m.drop * 12;
+      Y -= m.apex * 6;
     }
     if (m.hit) {
       X = side * 16 - 5;
@@ -260,6 +261,7 @@ window.paintSetA = (() => {
     if (m.air) {
       X = side * (lower ? 16 : 30);
       Y = lower ? -2 - 7 * m.drop : -39 + 22 * m.drop;
+      X += side * 6 * m.apex;
     }
     if (m.hit) {
       X = side * (lower ? 19 : 30) - 6;
@@ -329,7 +331,7 @@ window.paintSetA = (() => {
   // to the tail even as the player rises, accelerates and brakes.
   function tail(m) {
     const sides = [[], []],
-      power = m.dash || +m.run * 0.72;
+      power = mix(m.run * 0.72, 1, m.dash);
     const n = 36;
     for (let i = 0; i <= n; i++) {
       const u = i / n,
@@ -395,12 +397,12 @@ window.paintSetA = (() => {
     let X = far ? 19 : -15,
       Y = far ? -10 : 2;
     if (m.run) {
-      X = side * 6 - 20 * w;
-      Y = -9 + 6 * w;
+      X = mix(X, side * 6, m.run) - 20 * w;
+      Y = mix(Y, -9, m.run) + 6 * w;
     }
     if (m.air) {
       X = far ? 22 : -19;
-      Y = far ? -26 : -6;
+      Y = (far ? -26 : -6) + (far ? 17 : -12) * m.drop - 4 * m.apex;
     }
     if (m.hit) {
       X = side * 17 - 4;
@@ -461,14 +463,16 @@ window.paintSetA = (() => {
       const phase = m.phase + (side < 0 ? pi : 0),
         d = id === 7 ? 25 : 19;
       const lift = Math.max(0, -sin(phase));
-      X = d * cos(phase) - 1 - (id === 7 ? 13 : 7) * lift * lift;
-      Y -= (id === 7 ? 15 : 12) * lift ** 1.2;
+      X = mix(X, d * cos(phase) - 1 - (id === 7 ? 13 : 7) * lift * lift, m.run);
+      Y -= (id === 7 ? 15 : 12) * lift ** 1.2 * m.run;
     }
     if (m.air) {
       X = side * (id === 7 ? 15 : 13) - 4;
       Y -= side > 0 ? 14 - 7 * m.drop : 6 + 2 * m.drop;
+      Y -= (side > 0 ? 3.1 : 5.3) * m.apex;
+      X += (side > 0 ? 3 : 5) * m.apex;
     }
-    if (m.attack) {
+    if (m.attack && !m.run && !m.air) {
       X += side * m.shot * 3;
     }
     if (id === 7) {
@@ -484,7 +488,7 @@ window.paintSetA = (() => {
       X,
       Y,
       (m.air ? side * 0.18 : 0) +
-        (m.run ? 0.45 * Math.max(0, -side * sin(m.phase)) : 0),
+        (m.run ? 0.45 * m.run * Math.max(0, -side * sin(m.phase)) : 0),
     );
     if (id === 6) {
       p("M-4 -2L1 -2L3 0L8 1L8 3H-4Z", jade);
@@ -497,7 +501,7 @@ window.paintSetA = (() => {
       l("M0 -1L5 0", scarlet, 0.77);
     } else {
       e(0, 0.1, 4.3, 4.35, navy, ink, 1);
-      at(0, 0.1, m.run || m.attack ? m.t * 29 : 0);
+      at(0, 0.1, m.run || m.attack ? m.wheel : 0);
       e(0, 0, 2.2, 2.2, gray, ink, 0.8);
       l("M0 -2V0L1 1", white, 0.59);
       pop();
@@ -506,14 +510,15 @@ window.paintSetA = (() => {
     }
     pop();
   }
-  return function paintSetA(ctx, id, t, state, progress = 0) {
+  return function paintSetA(ctx, id, t, state, progress = 0, motion) {
     if (id < 6 || id > 8) return;
     c = ctx;
     c.save();
     c.lineJoin = c.lineCap = "round";
-    const run = state === "move",
+    const gait = state === "hurt" ? state : (motion?.state ?? state),
+      run = gait === "move" ? smooth(motion?.speed ?? 1) : 0,
       attack = state === "attack",
-      air = state === "jump" || state === "fall",
+      air = gait === "jump" || gait === "fall",
       hit = state === "hurt";
     const q = Math.max(0, Math.min(progress, 1));
     const pulse = (start, end, recovery) =>
@@ -524,24 +529,32 @@ window.paintSetA = (() => {
     const wind = attack ? sin(pi * Math.min(1, q / 0.25)) : 0;
     const shot = pulse(0.12, 0.32, 0.58),
       dash = pulse(0.08, 0.27, 0.71);
-    const phase = t * (id === 7 ? 22 : id === 8 ? 11.3 : 13.1);
+    const phase = motion?.phase ?? t * (id === 7 ? 22 : id === 8 ? 11.3 : 13.1);
     const breath = sin(t * 4.3 + id) * 0.61;
     const hurt = hit ? sin(pi * q) : 0;
+    const landing = motion?.landing ?? 0,
+      apex = motion?.apex ?? 0;
     const hip =
+      landing * 5.5 -
+      apex * 1.65 +
       (id === 6 ? -27 : id === 7 ? -27 : -30) +
-      (run ? 1.6 * cos(phase * 2) : breath) +
+      mix(breath, 1.6 * cos(phase * 2), run) +
       wind * 3 +
       hurt * 3 +
       (id === 7 ? dash * 6 : shot * 2);
     const lean =
+      landing * 0.135 -
+      apex * 0.12 +
       (id === 7 ? 0.32 : 0.045) +
-      (run ? (id === 7 ? 0.53 : 0.28) : 0) +
+      run * (id === 7 ? 0.53 * (1 - dash) : 0.28 * (1 - shot * 0.8)) +
       (air ? 0.14 : 0) +
       (id === 7 ? dash * 0.78 : shot * 0.19) -
       0.2 * wind -
       0.35 * hurt;
     const m = {
       id,
+      landing,
+      apex,
       t,
       hip,
       lean,
@@ -550,12 +563,17 @@ window.paintSetA = (() => {
       run,
       attack,
       air,
-      drop: state === "fall" ? 1 : 0,
+      drop:
+        motion && air
+          ? (gait === "fall" ? 0.4 : 0) +
+            (gait === "fall" ? 0.6 : 0.4) * smooth(motion.airQ ?? 0)
+          : +(gait === "fall"),
       hit,
       wind,
       shot,
       dash,
-      wave: cos(phase),
+      wave: cos(phase) * run,
+      wheel: motion ? phase * 1.32 : t * 29,
       first: pulse(0.09, 0.28, 0.54),
       second: pulse(0.19, 0.4, 0.64),
     };

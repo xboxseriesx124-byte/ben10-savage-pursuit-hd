@@ -1,7 +1,8 @@
 import ctypes as c
 from pathlib import Path
-from PIL import ImageGrab
-import subprocess, sys, time
+from PIL import ImageGrab, ImageChops, ImageStat
+import json, subprocess, sys, time
+title=json.loads(Path("app/package.json").read_text(encoding="utf-8"))["productName"]
 x11=c.CDLL('libX11.so.6')
 xtest=c.CDLL('libXtst.so.6')
 x11.XOpenDisplay.restype=c.c_void_p
@@ -20,7 +21,16 @@ def snap(name):
     print(Path(file).absolute(),Path(file).stat().st_size,flush=True)
 def status():
     tree=subprocess.check_output(['xwininfo','-root','-tree'],text=True)
-    return [l for l in tree.splitlines() if '("ben10.exe" "ben10.exe")' in l and 'Ben 10' in l]
+    return [l for l in tree.splitlines() if '("ben10.exe" "ben10.exe")' in l and title in l]
+def frame():
+    return ImageGrab.grab(bbox=(100,170,1340,780),xdisplay=None).convert('RGB').resize((100,60))
+def wait_change(previous, name):
+    for _ in range(30):
+        time.sleep(.15)
+        diff=ImageStat.Stat(ImageChops.difference(previous,frame()))
+        if sum(diff.mean)>80:
+            return
+    raise AssertionError(name+' did not change the game view')
 with open('vendor/wine-test.log','wb') as logfile:
     begun=time.monotonic()
     proc=subprocess.Popen(['wine',sys.argv[1]],stdout=logfile,stderr=logfile)
@@ -47,13 +57,31 @@ with open('vendor/wine-test.log','wb') as logfile:
         print('After F11',status(),flush=True)
         assert any('1440x900+0+0' in line for line in status()), 'F11 failed'
         snap('full')
+        menu=frame()
         press('Return')
-        time.sleep(4)
+        wait_change(menu, 'Play')
+        time.sleep(2.5)
         snap('enter')
         press('Right',.4)
         press('Up')
         time.sleep(.15)
         snap('jump')
+        time.sleep(.9)
+        stage=frame()
+        press('z')
+        time.sleep(.4)
+        press('e')
+        time.sleep(.5)
+        snap('dial')
+        press('Tab')
+        wait_change(stage, 'Omnitrix')
+        time.sleep(.5)
+        snap('omnitrix')
+        wheel=frame()
+        press('1')
+        wait_change(wheel, 'Selecting Heatblast')
+        time.sleep(1.1)
+        snap('heatblast')
         key('Alt_L',True)
         press('F4')
         key('Alt_L',False)

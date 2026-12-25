@@ -1,4 +1,4 @@
-// O vale das quedas. Background plates are painted once at the renderer's
+// Waterfall valley. Background plates are painted once at the renderer's
 // chosen resolution. Coordinates, plant placement and waterfall phases are
 // independent of pixel density and of the order in which plates are built.
 window.ValeScene=(()=>{
@@ -108,6 +108,23 @@ window.ValeScene=(()=>{
     crown(x-r*.43,y+h*.16,r*.53,r*.28,pal);
     crown(x+r*.64,y+h*.36,r*.38,r*.24,pal);
   }
+  // The distant cone is quiet on the way in. At dusk the broken upper
+  // rim catches the last light, with a pair of incandescent lava trails.
+  function volcano(){
+    pose(188,138);
+    path('M-12 9Q-29 -7 -19 -16Q-48 -23 -29 -44Q-42 -65 -17 -71Q-18 -101 16 -90Q32 -110 52 -93Q85 -108 97 -84Q139 -90 146 -65Q91 -67 71 -56Q86 -38 55 -32L43 -33Q53 -16 21 -9L14 5Z',
+      gradient(0,-99,0,11,'#6b466782','#90516fe6','#f99c63'));
+    path('M-21 -16Q-40 -29 -25 -39Q-30 -56 -13 -57Q-1 -73 16 -59Q32 -74 42 -57L62 -56Q44 -50 40 -38Q25 -42 18 -30Q-6 -36 -5 -24L5 -7Z','#d3696f');
+    path('M-23 -36Q-30 -49 -13 -50Q-7 -60 5 -56L0 -51Q-15 -53 -13 -46Z M9 -16Q8 -26 31 -26L40 -31Q40 -23 26 -21L15 -16Z','#ffab66');
+    glow(0,8,69,'#ffb543',.7);
+    path('M-151 145L-123 114L-94 99L-75 73L-53 62L-39 41L-18 2L-9 -1L2 4L12 1L22 4L38 33L50 41L62 66L85 76L99 99L145 144L173 195H-154Z','#875384');
+    path('M-140 140L-70 90L-43 73L-48 95L-32 75L-17 47L-21 52L-3 8L9 19L-2 4L-18 2L-40 42L-54 60L-75 74L-96 99Z','#c06887');
+    path('M-24 28L-14 2L-8 2L-31 58L-30 44L-57 81L-55 71L-72 82L-50 58Z M12 3L23 5L35 31L46 42L65 75L44 58L44 51L26 33L28 45Z','#f08d71');
+    path('M-30 24L-17 1L-9 -1L3 4L18 1L28 15L13 7L7 12L1 9L-6 17L-13 5Z M-19 23L-33 52L-34 47L-50 64L-33 40Z','#ffd869');
+    path('M5 6L14 19L15 31L30 55L29 62L53 93L29 69L23 54L10 33L11 21L3 11L-3 27L-12 34L-19 64L-39 87L-23 62L-16 33L-7 24L-2 6Z','#ffac50');
+    line('M-19 4L-10 1L0 5L16 2L21 5M12 24L13 30L23 45M-6 25L-14 33L-18 48','#fff3a4',1.7);
+    end();
+  }
   function distant() {
     const sky=p.sky,off=arena?0:78;
     veil(0,0,600,520,sky[0],sky[1],sky[2],sky[3]);
@@ -120,6 +137,7 @@ window.ValeScene=(()=>{
     for(const [x,y,r] of [[-6,72,103],[136,135,61],[210,108,59],[266,160,59],[359,152,53],[425,107,61],[471,141,58],[577,98,92]]){
       crag(x,y+off,r,268,p.far);
     }
+    if(evening)volcano();
     veil(0,off+89,600,260,p.mist+'00',p.mist+'96',p.mist);
     for(const [x,y,r] of [[7,81,110],[134,178,79],[179,188,69],[390,197,60],[523,112,82],[609,77,73]]){
       crag(x,y+off,r,273,p.ridge);
@@ -182,8 +200,68 @@ window.ValeScene=(()=>{
     for(const d of [[-51,-205,52,17],[-17,-231,66,20],[46,-222,62,22],[18,-245,69,27],[-52,-170,38,16],[30,-167,34,13]])crown(...d,a,1);
     end();
   }
+  function bridge(x,y,k,fallen=false){
+    pose(x,y,0,k,k);
+    const d=p.wall[0], lit=p.wall[2];
+    // The two cables share the same sag as the hand-cut planks.
+    for(const side of [-1,1]){
+      pose(0,0,0,side,1);
+      const last=fallen?110:0;
+      for(let i=1;i<=18;i++){
+        const u=(i-1)*8.5;
+        if(u<last)continue;
+        const angle=-.0031*u;
+        pose(u,38-.00155*u*u,angle);
+        shape(d,-.25,0,8,0,7,3.2,-.25,3.9);
+        shape(lit,-.25,0,8,0,7,.92,-.25,1.3);
+        if(i%3===0){
+          line('M0 2L-.6 -16',d,1.25);
+          if(i===15)line('M-2 2Q5 30 12 46L9 47L12 58',d,1.05);
+        }
+        end();
+      }
+      if(fallen){
+        line('M111 19Q87 43 84 83L77 110M118 3Q125 78 88 86',d,1.8);
+        for(let i=0;i<5;i++)shape(d,107-i*5,29+i*12,114-i*5,33+i*12,112-i*5,37+i*12,104-i*5,32+i*12);
+      }else{
+        line('M0 40Q76 40 153 3M0 23Q76 23 153 -14',d,1.6);
+        line('M0 25Q76 25 153 -12',lit,.7);
+      }
+      line('M148 11L147 -21M152 10L151 -20',d,2.4);
+      end();
+    }
+    end();
+  }
+  // Weathered, moss-covered jaguars watch the arena. All faces are baked
+  // into the middle plane so the playable ledges stay in front of them.
+  function guardian(x,y,k){
+    pose(x,y,0,k,Math.abs(k));
+    const [shadow,dark,stone,warm,edge]=evening?['#36355c','#514264','#815874','#b46f56','#ffb34b']:['#194f58','#235e60','#39796b','#7f9a64','#b6be59'];
+    path('M-46 7L-43 -59L-31 -81L-30 -128L-42 -147L-33 -160L-7 -146L22 -147L30 -134L26 -107L35 -95L31 -74L15 -68L16 -56L38 -47L43 12Z',stone,shadow,2.5);
+    path('M-46 7L-43 -58L-31 -75L-31 -127L-41 -146L-33 -157L-18 -141L-17 -92L-4 -66L-8 -31L-18 -26L-13 9Z',dark);
+    path('M-37 -146L-31 -151L-20 -139L-28 -135ZM-26 -126L18 -135L32 -120L23 -106L8 -100L-11 -104L-24 -114Z',shadow);
+    path('M-28 -134L16 -147L29 -133L36 -123L23 -121L11 -125L-17 -118Z',warm,shadow,2);
+    path('M-7 -114L19 -120L13 -110L6 -108Z M11 -125L23 -137L29 -132L26 -129Z','#ecce6f');
+    path('M-25 -104L-12 -96L-3 -81L9 -73L8 -60L-17 -68Z',stone,shadow,2);
+    path('M-7 -99L15 -104L21 -112L40 -103L40 -90L31 -85L0 -89Z',warm,shadow,2);
+    path('M11 -104L23 -110L41 -104L35 -97L19 -97Z M-5 -90L33 -87L26 -75L5 -76Z',dark,shadow,1.5);
+    path('M9 -88L15 -87L12 -75ZM30 -87L34 -86L28 -79Z',edge);
+    path('M-38 -57L-4 -52L21 -58L33 -52L25 -41L-3 -38L-41 -45Z',warm,shadow,2);
+    path('M-37 -57L-3 -53L22 -58L26 -56L-3 -49L-32 -53Z',edge);
+    line('M-29 -43L-21 -26L-26 -20L-12 -4M21 -44L14 -31L19 -25L12 -18M-23 -129L-15 -122L-20 -107',dark,2);
+    path('M-15 -48L-4 -60L9 -47L-4 -31Z',dark,shadow,1.8);
+    path('M-9 -48L-4 -54L2 -47L-4 -39Z',edge);
+    crown(-12,-148,26,12,p.tree,1);crown(-34,-139,20,9,p.wall,1);
+    creeper(-29,-144,47,.7);creeper(-19,-146,26,.6,true);
+    crown(-21,-15,35,17,p.tree,1);crown(27,-9,26,11,p.wall);
+    end();
+  }
   function mid(mode) {
     const oy=arena?0:133;
+    if(!arena){
+      bridge(285,269,.97,evening);
+      bridge(907,269,.86,!evening);
+    }
     const trees=arena?
       [[25,317,61,303,-.07],[116,303,44,192,.06],[477,302,40,201,-.06],[545,334,62,312,.06]]:
       [[-12,326,49,282,-.06],[99,276,37,205,.08],[421,331,51,274,.17],[496,294,49,213,-.06],
@@ -201,6 +279,8 @@ window.ValeScene=(()=>{
       }
     }
     for(const f of falls[mode])waterfall(...f);
+    if(arena){guardian(91,298,.98);guardian(509,298,-.98);}
+    else guardian(evening?493:1041,448,evening?-1.32:1.23);
     for(let i=0;i<23;i++){
       const x=i*52+7,y=oy+308-abs(152-(x%305))*.11+rng(7,24);
       crown(x,y,rng(43,66),rng(17,40),p.wall,1);
@@ -336,6 +416,7 @@ window.ValeScene=(()=>{
     }
   }
   function tile(fn,mode) {
+    if(arena){fn(mode);return;}
     const baseSeed=seed;
     for(let j=-1;j<2;j++){
       seed=baseSeed;pose(j*1200);fn(mode);end();
@@ -364,6 +445,21 @@ window.ValeScene=(()=>{
         const dx=xx+w*(sin(j*5.12)*.43+.03*sin(t+j));
         c.fillRect(dx,yy+4+(h*.91)*v,.68+w*.021,h*.084*(1-v)+1.9);
         dot(xx+w*.96*cos(j*8.7)*(1+v*.32),yy+h-2-11*sin(v*PI),1.8-v,1.8-v,p.water[3]);
+      }
+    }
+    // Tiny silhouettes flutter over the ravine. Leaves blow back against
+    // the direction of the chase. Only transformed paths are animated.
+    for(let i=0;i<(mode===3?9:4);i++){
+      const b=t*(1.28+i*.03)+i*5.71;
+      if(mode===3){
+        pose((i*167+t*47-cam[2][0]*.5+1340)%670-37,34+(i*97+t*16)%319+sin(b)*17,b*.8,1,.48+.24*sin(b));
+        c.globalAlpha=.78;
+        path('M-6 0Q-2 -6 6 -1Q0 6 -6 0Z',i%3?'#c9663b':'#e9ae40');end();
+      }else{
+        const flap=.18+abs(sin(b*5.3))*.82;
+        pose(91+i*127+35*cos(.4*b),188+58*sin(.73*b)+5*sin(b*3),.43*sin(b),flap,1);
+        c.globalAlpha=.85;
+        path('M0 1L-4 -3Q-6 0 -2 1L-3 3L0 2L3 3L2 1Q6 0 4 -3Z',i%2?'#fffcd2':'#ffad57','#305754',.68);end();
       }
     }
     const a=.12+.024*sin(t*1.09);

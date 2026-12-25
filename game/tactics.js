@@ -1,4 +1,4 @@
-/* Tactical decisions are made once per windup. Existing collisions,
+/* Read player movement early in each windup, then commit. Native collisions,
    animation callbacks, damage, score, death and campaign code stay in charge. */
 window.Tactics = (function (P) {
   "use strict";
@@ -23,6 +23,62 @@ window.Tactics = (function (P) {
   const active = () =>
     G.playerAlive && !G.pause && !G.levelChanging && !G.activePanelChange;
 
+  const radians = Math.PI / 180;
+  // _x/_y are camera-relative coordinates. dx/dy are *world* units per
+  // simulation tick, so a scrolling camera does not fool the prediction.
+  function predict(x, y, speed, arena = false) {
+    const p = G.player,
+      a = p.action;
+    const height = clamp(-(p.collisionMain?.y ?? -52) * 0.51, 17, 39);
+    const px = p._x,
+      py = p._y - height;
+    const ticks = clamp((Math.hypot(px - x, py - y) / speed) * 0.56 + 6, 7, 19);
+    const dt = Math.min(ticks, 12);
+    const fall =
+      dt * ((a.dy || 0) + (dt * 1300) / 7200) * (arena ? 1.13 : 1.42);
+    return {
+      x: clamp(
+        px + clamp((a.dx || 0) * ticks, -76, 76),
+        arena ? 50 : 14,
+        arena ? 550 : 586,
+      ),
+      y: clamp(
+        py + (a.onground ? 0 : clamp(fall, -48, 56)),
+        32,
+        arena ? 320 : 376,
+      ),
+    };
+  }
+  function aim(plan, ox, oy) {
+    if (plan.locked) return;
+    const goal = predict(ox, oy, plan.speed, plan.boss);
+    let dx = goal.x - ox;
+    if (plan.boss) dx = plan.dir * Math.max(22, dx * plan.dir);
+    plan.angle = -Math.atan2(goal.y - oy, dx) / radians;
+    plan.locked = G.TIMER >= plan.lockAt;
+  }
+  // Use the same data for the prediction lines and the native bullets.
+  // Native angle 0 travels right, +90 travels up and speed is per tick.
+  function volley(plan, clip, x, y) {
+    const shots = G.game.mzBulletsEnemy,
+      first = shots.length;
+    G.game.createBulletEnemy(
+      clip,
+      x,
+      y,
+      plan.speed,
+      G.SHOOT_NORMAL,
+      plan.boss ? 1 : 3,
+      plan.angle - plan.spread / 2,
+      plan.spread,
+      plan.count,
+      plan.range,
+      plan.boss ? 0.78 : 1,
+    );
+    if (plan.boss)
+      for (let i = first; i < shots.length; i++) shots[i].duelShot = true;
+  }
+
   // Keep the original mutation, actor collisions and scripted defeats. Only
   // the active duel is timed here, using the game's pause-aware clock.
   const DUEL = -7300;
@@ -39,9 +95,14 @@ window.Tactics = (function (P) {
     ],
   };
   const names = {
-    charge: "INVESTIDA", acid: "ÁCIDO", burst: "RAJADA ÁCIDA",
-    pack: "NINHADA", fan: "DISPAROS", swoop: "VOO RASANTE",
-    dive: "MERGULHO", rush: "ATAQUE BAIXO",
+    charge: "CHARGE",
+    acid: "ACID",
+    burst: "ACID BURST",
+    pack: "SWARM",
+    fan: "VOLLEY",
+    swoop: "SWOOP",
+    dive: "DIVE",
+    rush: "LOW STRIKE",
   };
   const smooth = (t) => {
     t = clamp(t, 0, 1);
@@ -66,17 +127,45 @@ window.Tactics = (function (P) {
       clip.timeScale = clamp((clip.totalTime * 1000) / ms, 0.35, 12);
   }
   function prepare(a, m) {
-    const actor = a.mActor, g = a.mGpx;
+    const actor = a.mActor,
+      g = a.mGpx;
     const tier = phase(actor);
     if (tier !== m.tier) {
       m.tier = tier;
       m.index = 0;
     }
     const cycle = patterns[m.species][tier - 1];
-    const attack = m.attack = cycle[m.index++ % cycle.length];
+    // Counter repeated use of the upper platform or far edge. Keep the
+    // normal rotation between counters and avoid consecutive repeats.
+    let attack = cycle[m.index++ % cycle.length];
+    const high = G.player._y < 260,
+      far = Math.abs(g.getX() - G.player._x) > 318;
+    if (m.index > 1 && tier > 1 && G.TIMER >= (m.counterAt || 0)) {
+      const counter =
+        m.species === "bat"
+          ? far
+            ? "dive"
+            : null
+          : high
+            ? tier === 3
+              ? "burst"
+              : "acid"
+            : null;
+      if (
+        counter &&
+        m.attack !== counter &&
+        counter !== attack &&
+        cycle[m.index % cycle.length] !== counter
+      ) {
+        attack = counter;
+        m.counterAt = G.TIMER + 8500;
+      }
+    }
+    m.attack = attack;
     const bat = m.species === "bat";
-    const x = m.x = g.getX(), y = m.y = g.getY();
-    m.target = clamp(G.player._x, 82, 518);
+    const x = (m.x = g.getX()),
+      y = (m.y = g.getY());
+    m.target = clamp(predict(x, y, 6, true).x, 82, 518);
     m.endX = x > 300 ? 92 : 508;
     m.ranged = ["acid", "burst", "fan"].includes(attack);
     m.dir = (m.ranged || attack === "dive" ? G.player._x : m.endX) < x ? -1 : 1;
@@ -85,15 +174,18 @@ window.Tactics = (function (P) {
     stage(m, "warn", 1040 - tier * 100 + (attack === "dive" ? 100 : 0));
     m.travel = 1240 - 135 * tier;
     m.shots = 0;
+    m.lockAt = G.TIMER + Math.min(290, m.duration - 490);
+    m.locked = false;
     if (m.ranged) {
       m.ox = x + m.dir * (bat ? 9 : 61);
       m.oy = y + (bat ? 45 : -4);
-      const dx = m.dir * Math.max(35, (G.player._x - m.ox) * m.dir);
-      const dy = Math.min(bat ? 180 : 39, G.player._y - 45 - m.oy);
-      m.angle = Math.atan2(-dy, dx) * 180 / Math.PI;
-      m.spread = bat ? (tier === 3 ? 66 : 44) : (tier === 1 ? 0 : 17);
-      m.count = bat ? (tier === 3 ? 5 : 3) : (tier === 1 ? 1 : 3);
-      m.travel = attack === "burst" ? 740 : 460;
+      m.boss = true;
+      m.speed = (bat ? 5.55 : 4.5) + tier * 0.43;
+      m.range = 610;
+      m.spread = bat ? (tier === 3 ? 76 : 48) : tier === 1 ? 0 : 24;
+      m.count = bat ? (tier === 3 ? 5 : 3) : tier === 1 ? 1 : 3;
+      m.travel = attack === "burst" ? 825 : 460;
+      aim(m, m.ox, m.oy);
       pose(g, "SHOOT", m.duration + m.travel);
     } else if (attack === "pack") {
       m.travel = tier === 3 ? 970 : 700;
@@ -101,30 +193,34 @@ window.Tactics = (function (P) {
     } else if (attack === "charge") {
       pose(g, "ALERT", m.duration);
     } else if (attack === "dive") {
-      // Commit to the marked column early, leaving time to move away.
+      // The dive column freezes well before the descent.
       m.travel = 940 - 45 * tier;
     } else if (attack === "swoop") {
       m.travel += 180;
     }
   }
   function fire(m) {
-    const bat = m.species === "bat";
-    const first = G.game.mzBulletsEnemy.length;
-    G.game.createBulletEnemy(
-      bat ? "mc_bullet_boss2" : "mc_enemy_worm02_bullet",
-      m.ox, m.oy, (bat ? 5.6 : 4.5) + m.tier * 0.45,
-      G.SHOOT_NORMAL, 1, m.angle - m.spread / 2, m.spread, m.count, 610, 0.78,
+    volley(
+      m,
+      m.species === "bat" ? "mc_bullet_boss2" : "mc_enemy_worm02_bullet",
+      m.ox,
+      m.oy,
     );
-    for (let i = first; i < G.game.mzBulletsEnemy.length; i++)
-      G.game.mzBulletsEnemy[i].duelShot = true;
     P.SoundMixer.play("Tenacious-snd-hamster-acid-2007-02-02", 0.28);
   }
   function commit(a, m) {
     const actor = a.mActor;
     actor.disableCollision(true);
     stage(m, "attack", m.travel);
-    if (m.ranged) fire(m);
-    else if (m.attack === "pack")
+    if (m.ranged) {
+      fire(m);
+      // The return volley covers the gaps between the first three shots.
+      // No retargeting here, and both rays stay on screen until release.
+      if (m.attack === "burst") {
+        m.count = 2;
+        m.spread = 12;
+      }
+    } else if (m.attack === "pack")
       P.SoundMixer.play("Tenacious-snd-hamster-call-2007-1-24", 0.3);
     else if (m.attack === "charge")
       m.dir < 0 ? actor.orderLeft() : actor.orderRight();
@@ -132,9 +228,12 @@ window.Tactics = (function (P) {
     else m.dir < 0 ? actor.orderAttackLeft() : actor.orderAttackRight();
   }
   function altitude(m, u) {
-    return m.y + (m.attack === "swoop"
-      ? 179 * Math.sin(Math.PI * u)
-      : 174 * smooth(Math.min(u, 1 - u) / 0.23));
+    return (
+      m.y +
+      (m.attack === "swoop"
+        ? 179 * Math.sin(Math.PI * u)
+        : 174 * smooth(Math.min(u, 1 - u) / 0.23))
+    );
   }
   function strike(a, m, u) {
     const g = a.mGpx;
@@ -170,11 +269,18 @@ window.Tactics = (function (P) {
     }
   }
   function duel(a, m) {
-    const g = a.mGpx, actor = a.mActor;
+    const g = a.mGpx,
+      actor = a.mActor;
     let u = clamp((G.TIMER - m.since) / m.duration, 0, 1);
     if (m.stage === "warn") {
-      if (m.attack === "dive")
+      if (m.ranged) aim(m, m.ox, m.oy);
+      if (m.attack === "dive") {
+        if (!m.locked) {
+          m.target = clamp(predict(m.x, m.y, 6, true).x, 82, 518);
+          m.locked = G.TIMER >= m.lockAt;
+        }
         g.setPosition(m.x + (m.target - m.x) * smooth(u / 0.79), m.y);
+      }
       if (u < 1) return;
       commit(a, m);
       u = 0;
@@ -188,8 +294,10 @@ window.Tactics = (function (P) {
     } else if (u >= 1) prepare(a, m);
   }
   function installDuel(Action, factory, species, hp) {
-    const game = P.clsGame.prototype, create = game[factory];
-    const update = Action.prototype.update, hit = Action.prototype.onHit;
+    const game = P.clsGame.prototype,
+      create = game[factory];
+    const update = Action.prototype.update,
+      hit = Action.prototype.onHit;
     game[factory] = function () {
       create.call(this);
       G.boss.setInitHealth(hp);
@@ -225,8 +333,10 @@ window.Tactics = (function (P) {
         }
         // The collectible inherits the defeat position. Keep it reachable,
         // with enough vertical room for the bat's scripted final fall.
-        g.setPosition(clamp(g.getX(), 82, 518),
-          species === "bat" ? clamp(g.getY(), 85, 235) : 277);
+        g.setPosition(
+          clamp(g.getX(), 82, 518),
+          species === "bat" ? clamp(g.getY(), 85, 235) : 277,
+        );
       }
       hit.call(this, damage);
     };
@@ -243,142 +353,205 @@ window.Tactics = (function (P) {
     e.state !== G.ST_KILL &&
     e.currentFrame !== "HIT" &&
     e.currentFrame !== "DIE";
-  // Flying enemies take one snapshot of a visible target. No blind shots
-  // across map cells, and no tracking once the warning is visible.
-  const A = P.clsEnemyAerial;
-  const fly = A.prototype.update;
-  A.prototype.update = function () {
-    const m = brain(this);
-    if (!able(this) || this.currentFrame === "SHOOT") {
+  const inView = (x, y) => x >= 8 && x <= 592 && y >= 10 && y <= 392;
+  const fireSlots = new WeakMap();
+  // Stagger simultaneous attackers. Slots expire with the owning map.
+  function reserve() {
+    if (G.TIMER < (fireSlots.get(G.world) || 0)) return false;
+    fireSlots.set(G.world, G.TIMER + 680);
+    return true;
+  }
+  function startVolley(e, m, fly, dist) {
+    const count = fly && dist > 176 ? 3 : 1;
+    warn(m, fly ? 670 : 635, "aim", {
+      speed: fly ? 4.85 : 3.85,
+      range: 420,
+      count,
+      tip: fly ? 36 : 42,
+      spread: count === 1 ? 0 : 24,
+      oy: fly ? -22 : -6,
+      lockAt: G.TIMER + (fly ? 220 : 180),
+    });
+    const { x, y } = pos(e);
+    aim(m.cue, x, y + m.cue.oy);
+    e.direction(G.player._x < x ? G.DIR_LEFT : G.DIR_RIGHT);
+  }
+  function windup(e, m) {
+    const plan = m.cue,
+      { x, y } = pos(e);
+    if (!inView(x, y)) {
       m.cue = null;
-      return fly.call(this);
+      return false;
     }
-    if (this.state === A.ST_1 || this.state === A.ST_6) {
-      const { x, y } = pos(this),
-        dx = G.player._x - x,
-        dy = G.player._y - y;
-      const inView =
-        x > 14 && x < 586 && y > 18 && y < 370 && Math.hypot(dx, dy) < 330;
-      const delay = this.state === A.ST_1 ? 2000 : 3000;
-      if (
-        !m.cue &&
-        G.TIMER - this.mTime >= delay - 500 &&
-        inView &&
-        Math.hypot(dx, dy) > 75
-      ) {
-        this.direction(dx > 0 ? G.DIR_RIGHT : G.DIR_LEFT);
-        m.angle = (-Math.atan2(dy, dx) * 180) / Math.PI;
-        warn(m, 500, "aim", { angle: m.angle, fan: 9 });
-        this.mTime = G.TIMER - delay + 500;
-      }
-      if (!inView && m.cue) m.cue = null;
+    if (!plan.locked) {
+      aim(plan, x, y + plan.oy);
+      e.direction(
+        Math.cos(plan.angle * radians) < 0 ? G.DIR_LEFT : G.DIR_RIGHT,
+      );
     }
-    fly.call(this);
-  };
-  A.prototype.shoot = function () {
-    const m = brain(this);
-    if (!m.cue || G.TIMER < m.cue.end - 1) return;
-    m.cue = null;
-    P.clsEnemy.prototype.shoot.call(this);
-    G.game.createBulletEnemy(
-      this.mClip + "_bullet",
-      this.mGpx.x + this.mParent.x,
-      this.mGpx.y + this.mParent.y,
-      5,
-      G.SHOOT_NORMAL,
-      3,
-      m.angle - 9,
-      18,
-      3,
+    if (G.TIMER < plan.end) {
+      P.clsEnemy.prototype.update.call(e);
+      return true;
+    }
+    P.clsEnemy.prototype.shoot.call(e);
+    volley(
+      plan,
+      e.mClip + "_bullet",
+      e.mGpx.x + e.mParent.x,
+      e.mGpx.y + e.mParent.y + plan.oy,
     );
+    m.cue = null;
+    return false;
+  }
+
+  // Keep the native elliptical patrol and its animations. Only the rest
+  // at each perch is tactical: take a shot or move when too close.
+  const A = P.clsEnemyAerial,
+    fly = A.prototype.update;
+  A.prototype.update = function () {
+    if (G.pause) return;
+    const m = brain(this);
+    if (!able(this)) {
+      m.cue = null;
+      return;
+    }
+    if (this.state !== A.ST_1 && this.state !== A.ST_6) return fly.call(this);
+    const { x, y } = pos(this);
+    const dist = Math.hypot(G.player._x - x, G.player._y - 22 - y);
+    if (
+      !m.cue &&
+      G.TIMER - this.mTime >= 275 &&
+      inView(x, y) &&
+      dist > 72 &&
+      dist < 376 &&
+      reserve()
+    ) {
+      startVolley(this, m, true, dist);
+    }
+    if (m.cue) {
+      if (windup(this, m)) return;
+    } else {
+      P.clsEnemy.prototype.update.call(this);
+      if (
+        this.state === G.ST_KILL ||
+        G.TIMER - this.mTime < (dist < 72 ? 370 : 1320)
+      )
+        return;
+    }
+    this.state = this.state === A.ST_1 ? A.ST_3 : A.ST_8;
+    this.mTime = G.TIMER - (this.currentFrame === "SHOOT" ? 1960 : 2760);
   };
-  // Ground runners briefly brace, then commit to a straight burst. They
-  // recover at their original speed and cannot cross the patrol limits.
+
+  // Ground runners brake at their patrol boundary and have a distinct
+  // recovery. Never reverse at full speed when reaching a cliff.
   const run = P.clsEnemyHorizontal.prototype.update;
   P.clsEnemyHorizontal.prototype.update = function () {
+    if (G.pause) return;
     const m = brain(this);
     if (!m.speed) m.speed = Math.abs(this.speed);
     if (!able(this) || !m.speed) {
       m.cue = null;
-      m.until = 0;
+      m.dest = null;
+      if (m.speed) this.speed = (Math.sign(this.speed) || 1) * m.speed;
       return run.call(this);
     }
-    const { x, y } = pos(this),
-      dx = G.player._x - x,
+    const { x, y } = pos(this);
+    const dx = G.player._x - x,
       dir = Math.sign(dx);
     const room =
       dir > 0 ? this.limit_max - this.mGpx.x : this.mGpx.x - this.limit_min;
     if (
       !m.cue &&
       G.TIMER >= (m.ready || 0) &&
-      x > 20 &&
-      x < 580 &&
-      room > 90 &&
-      Math.abs(dx) > 82 &&
-      Math.abs(dx) < 165 &&
-      Math.abs(G.player._y - y) < 48
+      inView(x, y) &&
+      room > 68 &&
+      Math.abs(dx) > 76 &&
+      Math.abs(dx) < (G.player.action.dx * dir < 0 ? 202 : 170) &&
+      Math.abs(G.player._y - y) < 50
     ) {
+      const distance = clamp(Math.abs(predict(x, y, 4).x - x) + 18, 68, 130);
       m.dir = dir;
+      m.step = m.speed * 1.95;
+      m.dest = this.mGpx.x + dir * Math.min(room, distance);
       this.direction(dir > 0 ? G.DIR_RIGHT : G.DIR_LEFT);
-      warn(m, 400, "rush", { dir });
-      m.until = G.TIMER + 890;
-      m.ready = G.TIMER + 2700;
+      warn(m, 445, "rush", { dir, length: Math.abs(m.dest - this.mGpx.x) });
+      m.ready = G.TIMER + 2370;
     }
-    if (m.cue && G.TIMER < m.cue.end) {
-      this.activeAnimation("STAND");
-      P.clsEnemy.prototype.update.call(this);
-      return;
+    if ((m.cue && G.TIMER < m.cue.end) || G.TIMER < m.rest) {
+      this.activeAnimation(m.cue ? "ALERT" : "STAND");
+      return P.clsEnemy.prototype.update.call(this);
     }
     if (m.cue) {
-      this.speed = m.dir * m.speed;
       m.cue = null;
+      this.speed = m.dir * m.step;
     }
-    this.speed =
-      Math.sign(this.speed) * m.speed * (G.TIMER < m.until ? 1.7 : 1);
+    if (m.dest != null) {
+      const gap = (m.dest - this.mGpx.x) * m.dir;
+      if (gap <= m.step) {
+        this.mGpx.x = m.dest;
+        this.speed = m.dir * m.speed;
+        m.dest = null;
+        m.rest = G.TIMER + 295;
+        this.activeAnimation("STAND");
+        return P.clsEnemy.prototype.update.call(this);
+      }
+    }
     run.call(this);
-    if (this.mGpx.x < this.limit_min || this.mGpx.x > this.limit_max) {
-      this.mGpx.x = clamp(this.mGpx.x, this.limit_min, this.limit_max);
+    this.mGpx.x = clamp(this.mGpx.x, this.limit_min, this.limit_max);
+    if (this.mGpx.x === this.limit_min || this.mGpx.x === this.limit_max) {
       this.speed = this.mGpx.x === this.limit_min ? m.speed : -m.speed;
       this.direction(this.speed > 0 ? G.DIR_RIGHT : G.DIR_LEFT);
-      m.until = 0;
     }
   };
+
+  // The original acid attack waits for a sprite callback and only fires
+  // horizontally. Keep ALERT/SHOOT, but let the same timed cue drive aim.
   const worm = P.clsEnemyHorWait.prototype;
-  const bite = worm.attack;
-  worm.attack = function () {
-    const { x, y } = pos(this),
-      dx = G.player._x - x;
+  const patrol = worm.update;
+  worm.update = function () {
+    if (G.pause) return;
+    const m = brain(this);
+    this.mShooting = false;
+    this.initTimeShoot = 1;
+    if (!able(this)) {
+      m.cue = null;
+      return patrol.call(this);
+    }
+    if (m.cue) return windup(this, m);
+    const { x, y } = pos(this);
+    const dx = G.player._x - x,
+      dy = G.player._y - y;
+    const visible = inView(x, y) && Math.abs(dx) < 338 && Math.abs(dy) < 154;
+    if (!visible) m.since = 0;
+    else if (!m.since) m.since = G.TIMER;
     if (
-      x < 12 ||
-      x > 588 ||
-      Math.abs(dx) > 310 ||
-      Math.abs(G.player._y - y) > 68
+      visible &&
+      Math.abs(dx) > 61 &&
+      G.TIMER - m.since > 310 &&
+      G.TIMER >= (m.ready || 0) &&
+      reserve()
     ) {
-      this.mShooting = false;
-      this.initTimeShoot = Math.max(1, this.time_shoot - 48);
+      startVolley(this, m, false, Math.abs(dx));
+      m.ready = G.TIMER + clamp(this.time_shoot * 10, 2050, 2720);
+      this.attack();
       return;
     }
-    this.direction(dx > 0 ? G.DIR_RIGHT : G.DIR_LEFT);
-    warn(brain(this), 570, "rush", { dir: Math.sign(dx) || 1 });
-    bite.call(this);
-  };
-  const wormUpdate = worm.update;
-  worm.update = function () {
+    this.time_wait = visible ? 60 : 160;
     if (
-      able(this) &&
-      this.currentFrame !== "ALERT" &&
+      this.speed &&
       this.currentFrame !== "SHOOT" &&
-      this.speed
+      this.currentFrame !== "ALERT"
     )
       this.direction(this.speed > 0 ? G.DIR_RIGHT : G.DIR_LEFT);
-    return wormUpdate.call(this);
+    return patrol.call(this);
   };
   const fish = P.clsEnemyAquatic.prototype;
   const leap = fish.jump;
   fish.jump = function () {
     const { x, y } = pos(this),
-      dx = G.player._x - x;
+      dx = predict(x, y, 5).x - x;
     if (
+      !inView(x, y) ||
       Math.abs(dx) > 2 * this.ma + 92 ||
       G.player._y - y > 58 ||
       y - G.player._y > this.mb + 88
@@ -395,6 +568,17 @@ window.Tactics = (function (P) {
     if (side)
       warn(brain(this), 1000, "leap", { dir: side === "right" ? 1 : -1 });
     return side;
+  };
+  const pirana = P.clsEnemyPirana.prototype,
+    snap = pirana.attack;
+  pirana.attack = function () {
+    if (
+      !this.mTimeAlert &&
+      G.TIMER - this.mTime >= P.clsEnemyPirana.TIME_JUMP * 1000
+    ) {
+      warn(brain(this), 1000, "rise");
+    }
+    return snap.call(this);
   };
   const canvas = document.getElementById("fx"),
     ctx = canvas.getContext("2d");
@@ -446,20 +630,46 @@ window.Tactics = (function (P) {
     ctx.lineWidth = 1.1;
     ctx.stroke();
     ctx.setLineDash([]);
-    for (let i = 13 + t * 17; i < length - 6; i += wide ? 58 : 33) {
+    // Batch the arrowheads so a five-shot spread stays light on mobile.
+    ctx.beginPath();
+    for (let i = 13 + t * 17; i < length - 6; i += wide ? 58 : 44) {
       const h = wide ? 5 : 3;
-      ctx.beginPath();
       ctx.moveTo(i, -h);
       ctx.lineTo(i + h, 0);
       ctx.lineTo(i, h);
-      ctx.strokeStyle = "#481809";
-      ctx.lineWidth = 3.6;
-      ctx.stroke();
-      ctx.strokeStyle = "#ff9c49";
-      ctx.lineWidth = 2;
-      ctx.stroke();
+    }
+    ctx.strokeStyle = "#481809";
+    ctx.lineWidth = 3.6;
+    ctx.stroke();
+    ctx.strokeStyle = "#ff9c49";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+  }
+  function rays(plan, x, y, u) {
+    ctx.save();
+    if (!plan.locked) ctx.globalAlpha = 0.52;
+    for (let i = 0; i < plan.count; i++) {
+      const angle =
+        plan.angle -
+        plan.spread / 2 +
+        (i * plan.spread) / Math.max(1, plan.count - 1);
+      const rad = -angle * radians;
+      const dx = Math.cos(rad),
+        dy = Math.sin(rad);
+      const tip = plan.boss
+        ? (plan.species === "bat" ? 31 : 42) * 0.78
+        : plan.tip;
+      // The engine expires shots at a square range and boss shots also
+      // detonate at y=320. Sprite pivots sit a few pixels behind the tip.
+      const reach = Math.min(
+        plan.range / Math.max(Math.abs(dx), Math.abs(dy)),
+        plan.boss && dy > 0 ? (P.clsBulletEnemy.LIMIT_Y - y) / dy : Infinity,
+      );
+      path(x, y, rad, reach + tip, u, false);
     }
     ctx.restore();
+    badge(x, y - 31, u);
   }
   function draw(m, enemy) {
     const cue = m?.cue;
@@ -467,14 +677,33 @@ window.Tactics = (function (P) {
     const t = clamp((G.TIMER - cue.start) / (cue.end - cue.start), 0, 1);
     const { x, y } = pos(enemy);
     const { dir, kind } = cue;
-    if (kind === "aim") {
-      path(x, y - 25, -cue.angle * Math.PI / 180, 58, t, false);
-      badge(x, y - 57, t);
+    if (kind === "aim") return rays(cue, x, y + cue.oy, t);
+    if (kind === "leap") {
+      ctx.save();
+      ctx.setLineDash([5, 5]);
+      ctx.lineDashOffset = -t * 20;
+      ctx.beginPath();
+      for (let i = 0; i <= 36; i++) {
+        const a = (Math.PI * i) / 36;
+        ctx.lineTo(
+          x + dir * enemy.ma * (1 - Math.cos(a)),
+          y - enemy.mb * Math.sin(a),
+        );
+      }
+      ctx.strokeStyle = "#451d0c";
+      ctx.lineWidth = 3.5;
+      ctx.stroke();
+      ctx.strokeStyle = "#ffc875";
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.restore();
+      badge(x + dir * enemy.ma, y - enemy.mb, t);
+    } else if (kind === "rise") {
+      path(x, y, -Math.PI / 2, 191, t, true);
+      badge(x, y - 191, t);
     } else {
+      path(x, y - 29, dir > 0 ? 0 : Math.PI, cue.length, t, true);
       badge(x, y - 61, t);
-      if (kind === "leap")
-        path(x, y - 12, dir > 0 ? -1.1 : -Math.PI + 1.1, 48, t, false);
-      else path(x + dir * 16, y - 23, dir > 0 ? 0 : Math.PI, 48, t, false);
     }
   }
   function signal(m) {
@@ -483,13 +712,7 @@ window.Tactics = (function (P) {
     const open = m.stage === "open";
     if (m.stage === "warn") {
       if (m.ranged) {
-        for (let i = 0; i < m.count; i++) {
-          const angle = m.angle + m.spread * (i / Math.max(1, m.count - 1) - 0.5);
-          const rad = -angle * Math.PI / 180;
-          const length = Math.min(500, (321 - m.oy) / Math.max(0.01, Math.sin(rad)));
-          path(m.ox, m.oy, rad, length, u, false);
-        }
-        badge(m.ox + m.dir * 27, m.oy - 20, u);
+        rays(m, m.ox, m.oy, u);
       } else if (m.attack === "dive") {
         path(m.target, 100, Math.PI / 2, 224, u, true);
         badge(m.target, 324, u);
@@ -511,15 +734,19 @@ window.Tactics = (function (P) {
         ctx.restore();
         badge((m.x + m.endX) / 2, 302, u);
       } else {
-        const start = m.x + m.dir * 55;
-        const y = m.attack === "pack" ? 325 : 295;
-        path(start, y, m.dir < 0 ? Math.PI : 0, Math.abs(m.endX - start), u, true);
+        const pack = m.attack === "pack";
+        const start = m.x + m.dir * (pack ? -24 : 55);
+        const y = pack ? 320 : 295;
+        const end = pack ? (m.dir > 0 ? 600 : 0) : m.endX;
+        path(start, y, m.dir < 0 ? Math.PI : 0, Math.abs(end - start), u, true);
         badge(start, y, u);
       }
+    } else if (m.stage === "attack" && m.attack === "burst" && !m.shots) {
+      rays(m, m.ox, m.oy, u / 0.58);
     }
     // A short, fixed-height cue leaves the character and landing area clear.
     const color = open ? "#aaff73" : m.stage === "warn" ? "#ffce7b" : "#ff9772";
-    const text = open ? "ATAQUE!" : names[m.attack];
+    const text = open ? "ATTACK!" : names[m.attack];
     ctx.save();
     ctx.font = "11px Cond, Arial, sans-serif";
     ctx.textBaseline = "middle";
@@ -546,7 +773,7 @@ window.Tactics = (function (P) {
     const boss = game.boss;
     if (game.level === 2 || game.level === 5) {
       const title =
-        (game.level === 2 ? "MEGA-HAMSTER" : "MORCEGO MUTANTE") +
+        (game.level === 2 ? "MEGA-HAMSTER" : "MUTANT BAT") +
         "  ·  " +
         ["", "I", "II", "III"][boss ? phase(boss) : 1];
       if (label.textContent !== title) label.textContent = title;

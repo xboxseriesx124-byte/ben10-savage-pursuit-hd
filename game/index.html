@@ -1,12 +1,13 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Ben 10 — Savage Pursuit HD 4.0 Experimental</title>
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Ben 10 — Savage Pursuit HD 5.2 Experimental</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
 <link rel="icon" href="data:,">
 <link rel="preload" href="assets/hd/keyart.png" as="image">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="touch.css">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -14,8 +15,9 @@
 <symbol id="dial" viewBox="0 0 100 100"><circle cx="50" cy="50" r="49" fill="#080f0f"/><circle cx="50" cy="50" r="42" fill="none" stroke="#5b7073" stroke-width="6"/><circle cx="50" cy="50" r="43" fill="none" stroke="currentColor" stroke-width="7" stroke-dasharray="7 60.544" stroke-dashoffset="3.5"/><path fill="currentColor" d="M25 26Q50 6 75 26L56 50L75 74Q50 94 25 74L44 50Z"/></symbol>
 <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 2l16 10L5 22Z"/></symbol>
 <symbol id="next" viewBox="0 0 24 24"><path d="M4 5l7 7-7 7M13 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3"/></symbol>
-<symbol id="pad" viewBox="0 0 24 24"><path d="M7 5h10q3 0 4 5l1.5 7q.5 5-4 2l-3.7-4H9.2l-3.7 4q-4.5 3-4-2L3 10q1-5 4-5ZM5 10.5h5M7.5 8v5M15 11.5h1M18 9h1"/></symbol>
+<symbol id="controller" viewBox="0 0 24 24"><path d="M7 5h10q3 0 4 5l1.5 7q.5 5-4 2l-3.7-4H9.2l-3.7 4q-4.5 3-4-2L3 10q1-5 4-5ZM5 10.5h5M7.5 8v5M15 11.5h1M18 9h1"/></symbol>
 <symbol id="cog" viewBox="0 0 24 24"><path d="m10 2-.7 2.6-2 .9L5 4.3 2.4 8.6l2 2v2.8l-2 2L5 20l2.5-1.3 2 1L10 22h4l.7-2.6 2-.9 2.3 1.2 2.6-4.3-2-2v-2.8l2-2L19 4l-2.5 1.3-2-1L14 2Z"/><circle cx="12" cy="12" r="3.5"/></symbol>
+<symbol id="shirt" viewBox="0 0 24 24"><path d="M8 3q4 6 8 0l6 4-3 5-2-1v10H7V11l-2 1-3-5Z"/></symbol>
 <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
 <symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9Zm13-1q4 4 0 8m3-11q6 7 0 14"/></symbol>
 <symbol id="silent" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9Zm13 0 6 6m0-6-6 6"/></symbol>
@@ -30,18 +32,18 @@
   <canvas id="fx"></canvas>
   <div id="shade"></div>
   <div id="status">
-    <div id="health"><i></i></div><div id="charge"><i></i></div>
-    <div id="watch" title="Escolher alien [Tab]"><svg><use href="#dial"/></svg></div>
+    <span id="vital"></span><div id="health"><i></i></div><div id="charge"><i></i></div>
+    <div id="watch" title="Open Omnitrix [Z]"><svg><use href="#dial"/></svg></div>
     <div id="life"><span>×</span><b></b></div><div id="name"></div>
   </div>
-  <div id="points"><span id="score"></span><button data-go="pause" class="round" aria-label="Pausar" title="Pausar  [Esc]"><svg><use href="#pause"/></svg></button></div>
-  <div id="route"><div id="progress"><i></i><b></b></div><div id="goal"></div></div>
-  <div id="boss" hidden><div id="bossHealth"><i></i></div><span>CHEFE</span></div>
+  <div id="points"><span id="score"></span><button data-go="pause" class="round" aria-label="Pause" title="Pause  [Esc]"><svg><use href="#pause"/></svg></button></div>
+  <div id="route"><div id="progress"><i></i><b></b></div><span id="distance"></span><div id="goal"></div></div>
+  <div id="boss" hidden><div id="bossHealth"><i></i></div><span>BOSS</span></div>
   <div id="notice" hidden></div>
   <div id="banner" hidden><small></small><strong></strong></div>
   <div id="wheel" hidden>
-    <span class="up">1 &nbsp; CHAMA</span><span class="right">2 &nbsp; BALA DE CANHÃO</span>
-    <span class="down">3 &nbsp; BESTA</span><span class="left">4 &nbsp; CIPÓ SELVAGEM</span>
+    <span class="up">1 &nbsp; HEATBLAST</span><span class="right">2 &nbsp; CANNONBOLT</span>
+    <span class="down">3 &nbsp; WILDMUTT</span><span class="left">4 &nbsp; WILDVINE</span>
   </div>
 </div>
 <div id="home">
@@ -65,33 +67,64 @@
     <circle cx="111" cy="117" r="23" fill="#030b0a"/><path fill="#b9ff14" d="M98 103Q111 94 124 103L114 117L124 131Q111 140 98 131L108 117Z"/>
     </g></svg>
     <div id="words"><div>SAVAGE</div><div>PURSUIT</div></div>
-    <div id="rem"><i></i>REMASTERED 4.0<i></i></div>
+    <div id="rem"><i></i>REMASTERED 5.2<i></i></div>
   </div>
-  <div id="boot"><svg><use href="#dial"/></svg><div>CARREGANDO <b id="amount">0%</b><div id="loading"><i></i></div></div></div>
-  <span id="testbuild">VERSÃO EXPERIMENTAL</span>
+  <div id="boot"><svg><use href="#dial"/></svg><div>LOADING <b id="amount">0%</b><div id="loading"><i></i></div></div></div>
+  <span id="testbuild">EXPERIMENTAL BUILD</span>
   <nav id="main" hidden>
-    <button data-go="start" class="action"><svg><use href="#play"/></svg><span>Jogar</span><svg><use href="#next"/></svg></button>
-    <button data-go="frontier"><svg><use href="#dial"/></svg>Operação Mutante <b>NOVO</b></button>
-    <button data-go="new" hidden><svg><use href="#dial"/></svg>Novo jogo</button>
-    <button data-go="help"><svg><use href="#pad"/></svg>Como jogar</button>
-    <button data-go="options"><svg><use href="#cog"/></svg>Opções</button>
+    <button data-go="start" class="action"><svg><use href="#play"/></svg><span>Play</span><svg><use href="#next"/></svg></button>
+    <button data-go="frontier"><svg><use href="#dial"/></svg>Operation Mutant <b>NEW</b></button>
+    <button data-go="new" hidden><svg><use href="#dial"/></svg>New Game</button>
+    <button data-go="help"><svg><use href="#controller"/></svg>How to Play</button>
+    <button data-go="options"><svg><use href="#cog"/></svg>Options</button>
   </nav>
 </div>
 <div id="footer" hidden>
-<button data-go="exit" id="quit"><svg><use href="#exit"/></svg>Sair</button>
-<div class="tools"><button class="round" data-go="mute" title="Som  [M]" aria-label="Ativar ou desativar som"><svg><use href="#speaker"/></svg></button>
-<button class="round" data-go="full" title="Tela cheia  [F11]" aria-label="Tela cheia"><svg><use href="#expand"/></svg></button></div>
+<button data-go="exit" id="quit"><svg><use href="#exit"/></svg>Quit</button>
+<div class="tools"><button data-go="skins"><svg><use href="#shirt"/></svg>Ben’s Outfits</button><button class="round" data-go="mute" title="Sound  [M]" aria-label="Toggle sound"><svg><use href="#speaker"/></svg></button>
+<button class="round" data-go="full" title="Fullscreen  [F11]" aria-label="Fullscreen"><svg><use href="#expand"/></svg></button></div>
 </div>
 </div>
-<canvas id="frontier" hidden tabindex="-1" aria-label="Operação Mutante"></canvas>
+<canvas id="frontier" hidden tabindex="-1" aria-label="Operation Mutant"></canvas>
 <div id="overlay" hidden>
 <article>
-<button class="round" id="close" data-go="back" aria-label="Voltar"><svg><use href="#back"/></svg></button>
+<button class="round" id="close" data-go="back" aria-label="Back"><svg><use href="#back"/></svg></button>
 <small id="eyebrow"></small>
 <h1></h1>
 <section id="content"></section>
 </article>
 </div>
+<div id="liveWatch" hidden aria-label="Live Omnitrix">
+  <button data-live="list" aria-label="Pause and view all aliens"><svg viewBox="0 0 24 24"><path d="M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H14Z"/></svg>LIST</button>
+  <button data-live="prev" aria-label="Previous form"><svg viewBox="0 0 24 24"><path d="M17 3L7 12L17 21"/></svg></button>
+  <button data-live="confirm" aria-label="Activate selected form"><canvas width="240" height="240"></canvas><span><strong></strong><small></small></span></button>
+  <button data-live="next" aria-label="Next form"><svg viewBox="0 0 24 24"><path d="M7 3L17 12L7 21"/></svg></button>
+  <button data-live="close" aria-label="Cancel selection"><svg viewBox="0 0 24 24"><path d="M5 5L19 19M19 5L5 19"/></svg></button>
+</div>
+<div id="pad" hidden aria-label="Game controls">
+  <div class="steer">
+    <button data-pad="left" aria-label="Move left"><svg viewBox="0 0 32 32"><path d="M22 5 11 16l11 11"/></svg></button>
+    <button data-pad="right" aria-label="Move right"><svg viewBox="0 0 32 32"><path d="m10 5 11 11-11 11"/></svg></button>
+  </div>
+  <button data-pad="quick" hidden aria-label="Switch to previous form"><svg viewBox="0 0 32 32"><path d="M5 10H26L20 4M27 22H6L12 28"/></svg><span>SWAP</span></button>
+  <button data-pad="watch" aria-label="Open Omnitrix">
+    <svg viewBox="0 0 100 100"><use href="#dial"/></svg><span>Omnitrix</span>
+  </button>
+  <button data-pad="dodge" aria-label="Dodge">
+    <svg viewBox="0 0 32 32"><path d="M5 7l8 9-8 9m13-18 8 9-8 9"/></svg><span>Dodge</span>
+  </button>
+  <button data-pad="jump" aria-label="Jump">
+    <svg viewBox="0 0 32 32"><path d="M5 15 16 4l11 11M16 6v21M8 27h16"/></svg><span>Jump</span>
+  </button>
+  <button data-pad="attack" aria-label="Attack">
+    <svg viewBox="0 0 40 40"><g transform="rotate(20,20,20)" fill="currentColor" stroke="none">
+     <rect x="5" y="8" width="6.3" height="12" rx="2.5"/><rect x="13" y="5" width="6.3" height="15" rx="2.5"/>
+     <rect x="21" y="5" width="6.3" height="15" rx="2.5"/><rect x="29" y="9" width="6.3" height="11" rx="2.5"/>
+     <path d="M5 21.5H18V22l-4 6 2 1 5-7.5H35V24l-5 6v5H11v-5l-6-6z"/>
+    </g></svg><span>Attack</span>
+  </button>
+</div>
+<div id="rotate" hidden><svg viewBox="0 0 100 100"><use href="#dial"/></svg>Rotate your phone to play</div>
 <script src="dist/lib/keymaster.js"></script>
 <script src="dist/lib/dragonBones.min.js"></script>
 <script src="dist/lib/phaser_custom.js"></script>
@@ -99,6 +132,8 @@
 <script src="dist/lib/webfont.js"></script>
 <script src="dist/data/body.min.js"></script>
 <script src="assets/sounds/mixer.js"></script>
+<script src="profile.js"></script>
+<script src="touch.js"></script>
 <script src="controls.js"></script>
 <script src="characters.js"></script>
 <script src="motion.js"></script>
@@ -116,6 +151,11 @@
 <script src="mega-bat.js"></script>
 <script src="classic-render.js"></script>
 <script src="omni.js"></script>
+<script src="expedition-art.js"></script>
+<script src="expedition-actors.js"></script>
+<script src="expedition.js"></script>
+<script src="watch-face.js"></script>
+<script src="wrist.js"></script>
 <script src="frontier.js"></script>
 <script src="classic-forms.js"></script>
 <script src="effects.js"></script>

@@ -8,6 +8,10 @@
     W = "#fbffff";
   const { PI, cos, sin, max, min, abs, hypot, atan2 } = Math;
   const paths = new Map();
+  let gait, layered, shotEase, land, apex;
+  function footLift(angle) {
+    return max(0, (layered ? -1 : 1) * sin(angle));
+  }
   let c, t, s, q, w, move, jump, fall, air, strike, wind, hurt, idle;
   function path(d, f, b = K, n = w) {
     let p = paths.get(d);
@@ -107,15 +111,20 @@
     pop();
   }
   function rearLeg(x, y, near) {
-    const a = t * 12 + (near ? 0 : PI) + 0.83,
-      lift = max(0, sin(a)) * move,
+    const brace = layered && !air ? 0 : strike,
+      a = gait + (near ? 0 : PI) + 0.83,
+      lift = footLift(a) * move,
       step = cos(a) * move;
     const kneeX = x + 5 + step * 6 + air * 2,
       kneeY = y + 8 - lift * 4 - air * 3;
-    const heelX = kneeX - 11 + step * 6 - strike * 8,
+    const heelX = kneeX - 11 + step * 6 - brace * 8,
       heelY = kneeY + 6 - lift * 2 + air;
-    const fx = (near ? -33 : -18) + step * 13 - 9 * strike - 7 * jump,
-      fy = -5 - lift * 8 - air * (near ? 6 : 3) - strike * 5;
+    const fx =
+        (near ? -33 : -18) +
+        step * (layered ? 16.71 : 13) -
+        9 * brace -
+        7 * jump,
+      fy = -5 - lift * 8 - air * (near ? 6 : 3) - brace * 5;
     link(kneeX, kneeY, heelX, heelY);
     path("M-2 -3L5 -3L11 -2L12 3L6 3L-2 4Z", near ? orange : rust);
     fill("M0 2L6 1L10 -1L10 2L4 2Z", rust);
@@ -136,17 +145,22 @@
     talons(fx, fy, 0.27 * lift + 0.25 * air, near, false);
   }
   function foreLeg(x, y, near) {
-    const a = t * 12 + (near ? PI : 0),
-      step = cos(a) * move,
-      lift = max(0, sin(a)) * move;
-    const slash = near ? strike * (1 - 0.85 * wind) : 0.12 * strike,
-      raise = near ? wind : wind * 0.3;
+    const a = gait + (near ? PI : 0),
+      swing = move * (near ? 1 - 0.9 * shotEase : 1),
+      step = cos(a) * swing,
+      lift = footLift(a) * swing;
+    const slash = near
+        ? strike * (1 - 0.85 * wind)
+        : layered && !air
+          ? 0
+          : 0.12 * strike,
+      raise = near ? wind : layered && !air ? 0 : wind * 0.3;
     const ex =
         x + (near ? -2 : 10) + step * 9 + slash * 17 - raise * 7 + air * 5,
       ey = y + 13 - 4 * lift - 2 * slash - 1.6 * raise + air;
     const fx =
         (near ? 14 : 27) +
-        step * 15 +
+        step * (layered ? 16.71 : 15) +
         44 * slash -
         8 * raise +
         10 * jump +
@@ -242,8 +256,10 @@
     const x = 8 * strike - 4 * wind - hurt * 3,
       y =
         -29 +
+        3 * land -
+        2.5 * apex +
         idle * 0.95 +
-        move * 2.25 * sin(t * 24) +
+        move * 2.25 * sin(2 * gait) +
         wind * 3 -
         strike * 3 -
         jump * 2 +
@@ -281,12 +297,17 @@
     const side = i % 2 ? -1 : 1,
       deep = i < 2,
       phase = 2.47 * i,
-      step = t * 11 + phase,
+      step = gait + phase,
       stride = move * cos(step),
-      lift = move * max(0, sin(step)),
+      lift = move * footLift(step),
       wave = sin(t * 4.75 + phase),
       spread = (i === 4 ? 6 : i === 1 ? 22 : i === 0 ? 16 : 18) * side,
-      toe = spread + stride * 14 + wave * 1.5 - air * 8 + strike * side * 2,
+      toe =
+        spread +
+        stride * (layered ? 17.19 : 14) +
+        (layered && !air ? 0 : wave * 1.5 + strike * side * 2) -
+        air * 8 +
+        fall * side * 5,
       ty = -1.5 - lift * 6 - air * (5 + 3 * cos(phase)),
       ax = x + side * 2,
       ay = y - 1.4;
@@ -350,13 +371,32 @@
   }
   function vineArm(x, y, near) {
     const side = near ? -1 : 1,
-      step = move * cos(t * 11) * side,
+      armBlend = near ? 1 - 0.96 * shotEase : 1,
+      step = armBlend * move * cos(gait) * side,
       grow = near ? strike * (1 - 0.89 * wind) : 0;
-    const ex = x + side * 9 - step * 8 - 7 * wind + 14 * grow + side * air * 3,
-      ey = y + 7 + idle + step - 6 * wind + grow * 3 - air * 4,
-      fx = ex + side * 2.75 - step * 8 + 23 * grow - 3 * wind + air * side * 5,
+    const ex =
+        x +
+        side * 9 -
+        step * 8 -
+        7 * wind +
+        14 * grow +
+        side * armBlend * air * 3,
+      ey = y + 7 + idle + step - 6 * wind + grow * 3 - armBlend * air * 4,
+      fx =
+        ex +
+        side * 2.75 -
+        step * 8 +
+        23 * grow -
+        3 * wind +
+        armBlend * air * side * 5,
       fy =
-        ey + 13 + idle * 0.62 - 6 * abs(step) - 12 * grow - 7 * wind - air * 7;
+        ey +
+        13 +
+        idle * 0.62 -
+        6 * abs(step) -
+        12 * grow -
+        7 * wind -
+        armBlend * air * 7;
     link(x, y, ex, ey);
     path(
       "M-3 -2L-1 -4L5 -3.54L10 -1.87L11 1.5L4 2.82L0 3Z",
@@ -406,7 +446,14 @@
   function florauna() {
     w = 1.42;
     const x = -1 + strike * 4 - wind * 4 + move * 1.68 + idle * 0.73 - 2 * hurt,
-      y = -29 + idle * 1.25 + 1.32 * sin(t * 21) * move + wind * 3 + hurt * 2;
+      y =
+        -29 +
+        3 * land -
+        2.5 * apex +
+        idle * 1.25 +
+        1.32 * (layered ? sin(gait * 2) : sin(t * 21)) * move +
+        wind * 3 +
+        hurt * 2;
     for (let i = 0; i < 5; i++) root(x, y, i);
     vineArm(x + 7, y - 14, false);
     at(x, y, move * 0.12 + strike * 0.14 - wind * 0.15 - hurt * 0.2);
@@ -433,24 +480,43 @@
     pop();
     vineArm(x - 7, y - 14.6, true);
   }
-  window.paintSetE = function (ctx, id, seconds, state, progress = 0) {
+  window.paintSetE = function (ctx, id, seconds, state, progress = 0, motion) {
     if (id !== 2 && id !== 5) return false;
     c = ctx;
     t = seconds;
     s = state;
     q = min(1, max(0, progress || 0));
     idle = sin(t * 5.38);
-    move = +(s === "move");
-    jump = +(s === "jump");
-    fall = +(s === "fall");
-    air = jump + fall;
+    const locomotion = motion?.state || s;
+    layered = !!motion;
+    gait = Number.isFinite(motion?.phase)
+      ? motion.phase
+      : t * (id === 2 ? 12 : 11);
+    const pace = min(1, max(0, motion?.speed ?? 1));
+    move = locomotion === "move" ? pace : 0;
+    land = motion?.landing || 0;
+    const flight = min(1, max(0, motion?.airQ ?? 0));
+    const ease = flight * flight * (3 - 2 * flight);
+    apex = motion?.apex ?? (locomotion === "jump" && layered ? ease : 0);
+    jump = locomotion === "jump" ? 1 - apex : 0;
+    fall = locomotion === "fall" ? 1 - apex : 0;
+    air =
+      layered && (locomotion === "jump" || locomotion === "fall")
+        ? 0.92 +
+          0.31 * apex -
+          0.35 * jump * (1 - ease) -
+          0.55 * fall * ease +
+          0.08 * sin(t * 9)
+        : jump + fall;
     hurt = s === "hurt" ? sin(PI * q) : 0;
     wind = s === "attack" ? sin(PI * min(1, q / 0.25)) : 0;
     strike =
       s === "attack"
         ? sin(PI * Math.pow(max(0, (q - 0.108) / 0.892), 0.52))
         : 0;
+    shotEase = layered ? max(wind, strike) : 0;
     c.save();
+    if (land) c.scale(1 + 0.034 * land, 1 - 0.067 * land);
     c.lineCap = "round";
     c.lineJoin = "round";
     if (hurt) c.transform(1, 0, hurt * 0.086, 1 - hurt * 0.082, 0, 0);

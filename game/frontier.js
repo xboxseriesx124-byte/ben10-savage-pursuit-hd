@@ -1,4 +1,4 @@
-/* Operação Mutante. Coordinates are in the 768 x 432 action space. Physics
+/* Operation Mutant. Coordinates are in the 768 x 432 action space. Physics
    steps at a fixed frequency even when the desktop display runs faster. */
 (() => {
   "use strict";
@@ -16,10 +16,10 @@
     sgn = (v) => (v < 0 ? -1 : 1);
   const terrain = [
     {
-      name: "Costa de âmbar",
-      tag: "COSTA",
+      name: "Amber Coast",
+      tag: "COAST",
       boss: "crusher",
-      title: "Carapaça",
+      title: "Carapace",
       color: "#ffb842",
       floor: ["#ffdc75", "#be6140", "#672f34", "#3c2830"],
       accent: "#ffe48c",
@@ -69,10 +69,10 @@
       arena: 3967,
     },
     {
-      name: "Bosque de esporos",
-      tag: "BOSQUE",
+      name: "Spore Woods",
+      tag: "WOODS",
       boss: "queen",
-      title: "Rainha da névoa",
+      title: "Mist Queen",
       color: "#e49bff",
       floor: ["#abffdc", "#387393", "#392857", "#211a39"],
       accent: "#79ffe8",
@@ -128,10 +128,10 @@
       arena: 4552,
     },
     {
-      name: "Núcleo do laboratório",
-      tag: "NÚCLEO",
+      name: "Lab Core",
+      tag: "CORE",
       boss: "titan",
-      title: "Titã de aço",
+      title: "Steel Titan",
       color: "#baff14",
       floor: ["#baff56", "#508083", "#243e51", "#0b232d"],
       accent: "#aeff35",
@@ -192,13 +192,14 @@
       ],
       arena: 5272,
     },
+    ...Expedition.levels,
   ];
   const forms = [
     {
       name: "Ben",
       id: 1,
       color: lime,
-      skill: "Soco duplo",
+      skill: "Double Punch",
       speed: 250,
       jump: 548,
       reach: 57,
@@ -207,10 +208,10 @@
       sfx: 10,
     },
     {
-      name: "Chama",
+      name: "Heatblast",
       id: 4,
       color: "#ffae31",
-      skill: "Bola de fogo",
+      skill: "Fireball",
       speed: 238,
       jump: 548,
       damage: 4,
@@ -218,10 +219,10 @@
       sfx: 4,
     },
     {
-      name: "Bala de Canhão",
+      name: "Cannonbolt",
       id: 3,
       color: "#ffdc48",
-      skill: "Rolagem blindada",
+      skill: "Armored Roll",
       speed: 225,
       jump: 550,
       damage: 8,
@@ -229,10 +230,10 @@
       sfx: 6,
     },
     {
-      name: "Besta",
+      name: "Wildmutt",
       id: 2,
       color: "#ff8542",
-      skill: "Salto com garras",
+      skill: "Claw Pounce",
       speed: 298,
       jump: 603,
       reach: 83,
@@ -241,10 +242,10 @@
       sfx: 12,
     },
     {
-      name: "Cipó Selvagem",
+      name: "Wildvine",
       id: 5,
       color: "#6aff9c",
-      skill: "Chicote de vinhas",
+      skill: "Vine Whip",
       speed: 241,
       jump: 570,
       reach: 184,
@@ -255,10 +256,10 @@
   ];
   forms.push(
     {
-      name: "Diamante",
+      name: "Diamondhead",
       id: 6,
       color: "#66ffe6",
-      skill: "Salva de cristais",
+      skill: "Crystal Barrage",
       speed: 230,
       jump: 560,
       damage: 2,
@@ -269,7 +270,7 @@
       name: "XLR8",
       id: 7,
       color: "#48e2ff",
-      skill: "Arrancada",
+      skill: "Speed Dash",
       speed: 365,
       jump: 532,
       damage: 7,
@@ -277,10 +278,10 @@
       sfx: 26,
     },
     {
-      name: "Quatro Braços",
+      name: "Four Arms",
       id: 8,
       color: "#ff6053",
-      skill: "Onda de impacto",
+      skill: "Shockwave",
       speed: 219,
       jump: 570,
       reach: 94,
@@ -289,10 +290,10 @@
       sfx: 11,
     },
     {
-      name: "Massa Cinzenta",
+      name: "Grey Matter",
       id: 9,
       color: "#cdf34e",
-      skill: "Pulso paralisante",
+      skill: "Stun Pulse",
       speed: 273,
       jump: 580,
       damage: 4,
@@ -300,10 +301,10 @@
       sfx: 30,
     },
     {
-      name: "Insectoide",
+      name: "Stinkfly",
       id: 10,
       color: "#daff5f",
-      skill: "Gosma • segure ↑ para voar",
+      skill: "Goo Shot • hold ↑ to fly",
       speed: 256,
       jump: 476,
       damage: 3,
@@ -311,10 +312,10 @@
       sfx: 18,
     },
     {
-      name: "Aquático",
+      name: "Ripjaws",
       id: 11,
       color: "#92f9e2",
-      skill: "Mordida regeneradora",
+      skill: "Healing Bite",
       speed: 274,
       jump: 576,
       reach: 74,
@@ -323,10 +324,10 @@
       sfx: 28,
     },
     {
-      name: "Ultra T",
+      name: "Upgrade",
       id: 12,
       color: "#69ff39",
-      skill: "Raio óptico",
+      skill: "Optic Beam",
       speed: 247,
       jump: 556,
       damage: 5,
@@ -334,10 +335,10 @@
       sfx: 4,
     },
     {
-      name: "Fantasmático",
+      name: "Ghostfreak",
       id: 13,
       color: "#d297ff",
-      skill: "Travessia espectral",
+      skill: "Phase Shift",
       speed: 252,
       jump: 552,
       damage: 7,
@@ -345,9 +346,9 @@
       sfx: 17,
     },
   );
-  const drawAlien = (ctx, id, tm, st, q) =>
+  const drawAlien = (ctx, id, tm, st, q, motion) =>
     id === 1
-      ? paintBen(ctx, tm, st, q)
+      ? paintBen(ctx, tm, st, q, undefined, motion)
       : (id === 2 || id === 5
           ? window.paintSetE || Heroes.draw
           : id === 3 || id === 4
@@ -358,8 +359,15 @@
                 ? window.paintSetA
                 : id < 12
                   ? window.paintSetB
-                  : window.paintSetC)?.(ctx, id, tm, st, q);
+                  : window.paintSetC)?.(ctx, id, tm, st, q, motion);
+  const drawHostile = (ctx, type, ...args) =>
+    (Expedition.specs[type] ? window.ExpeditionFoe : window.drawFoe)(
+      ctx,
+      type,
+      ...args,
+    );
   const specs = {
+    ...Expedition.specs,
     beetle: [46, 32, 6],
     wasp: [48, 38, 5],
     pod: [44, 58, 8],
@@ -410,9 +418,10 @@
     );
   const backdrop = new Image();
   backdrop.src = "assets/hd/frontier.png";
-  const held = new Set(),
+  const fingers = new Set(),
+    held = new Set(),
     taps = new Set();
-  const pressed = (...k) => k.some((x) => held.has(x)),
+  const pressed = (...k) => k.some((x) => held.has(x) || fingers.has(x)),
     tap = (...k) => k.some((x) => taps.has(x));
   let mode = "closed",
     sel = 0,
@@ -453,6 +462,7 @@
     showUntil = t + duration;
   };
   function start(which, checkpoint = null) {
+    Wrist.reset();
     stage = sel = which;
     lv = terrain[stage];
     arena = lv.arena;
@@ -499,15 +509,23 @@
     freeze = shake = turn = 0;
     mode = "play";
     held.clear();
+    fingers.clear();
     taps.clear();
     BenAudio.duck(false);
     sound(3, 0.29);
-    announce(checkpoint ? "Ponto de controle" : lv.name, 1.85);
+    announce(checkpoint ? "Checkpoint" : lv.name, 1.85);
   }
   function create(type, x, id, i = 0) {
     const [w, h, max] = specs[type],
-      isBoss = ["queen", "titan", "crusher"].includes(type),
-      air = type === "wasp" || type === "queen";
+      isBoss = [
+        "queen",
+        "titan",
+        "crusher",
+        "basalt",
+        "frost",
+        "coil",
+      ].includes(type),
+      air = ["wasp", "queen", "kite", "frost"].includes(type);
     const base = isBoss ? [arena, 358, W] : lv.blocks[id];
     let y = air ? id : base[1];
     return {
@@ -561,9 +579,12 @@
   }
   function change(i) {
     if (!forms[i] || i === me.form || me.change > 0.13 || me.hp <= 0) return;
+    Omni.cancelRoll(me);
+    me.previous = me.form;
     me.form = i;
-    me.change = 0.32;
-    me.cool = Math.max(0.13, me.cool);
+    me.change = Omnitrix.active ? 0.075 : 0.32;
+    me.cool = Omnitrix.active ? 0.04 : Math.max(0.13, me.cool);
+    me.lock = null;
     me.swing = me.dash = 0;
     burst(me.x, me.y - 29, lime, 23, 160);
     sound(27, 0.27);
@@ -614,7 +635,10 @@
     sound(12, 0.24);
     if (me.hp <= 0) end(false);
   }
+  let justUnlocked = false;
   function end(win) {
+    Wrist.reset();
+    justUnlocked = false;
     if (win) {
       const dna = loot.filter((q) => q.got && q.i < 3).length;
       score += Math.ceil(me.hp) * 5;
@@ -625,17 +649,22 @@
       try {
         localStorage.setItem(key, JSON.stringify(progress));
       } catch {}
+      justUnlocked = Omnitrix.record(progress);
       sound(23);
     } else sound(9);
     mode = win ? "win" : "fail";
     winner = 0;
     held.clear();
+    fingers.clear();
     taps.clear();
     BenAudio.duck(true);
   }
   function heroStep(dt) {
     const m = me;
     const prior = Omni.move(m, dt, {
+      autoFire: !!opt.autoFire,
+      viewLeft: cam,
+      viewRight: cam + W,
       foes,
       pressed,
       tap,
@@ -675,7 +704,7 @@
         if (k.i < 3) {
           score += 300;
           announce(
-            "Amostra de DNA    " +
+            "DNA sample    " +
               loot.filter((q) => q.got && q.i < 3).length +
               " / 3",
             1,
@@ -691,7 +720,11 @@
       foes = [];
       shots = [];
       m.hp = Math.min(100, m.hp + 40);
-      boss = create(lv.boss, arena + 611, lv.boss === "queen" ? 236 : 358);
+      boss = create(
+        lv.boss,
+        arena + 611,
+        ["queen", "frost"].includes(lv.boss) ? 236 : 358,
+      );
       foes.push(boss);
       announce(lv.title, 1.25);
       sound(24);
@@ -709,7 +742,7 @@
           };
           m.hp = Math.min(100, m.hp + 21);
           sound(23, 0.28);
-          announce("Ponto de controle", 1.15);
+          announce("Checkpoint", 1.15);
         }
       }
     }
@@ -720,115 +753,244 @@
     );
     cam = battle ? arena : cam + (target - cam) * (1 - Math.exp(-dt * 9));
   }
-  function beginMove(e) {
-    const dx = me.x - e.x,
-      dist = abs(dx),
-      h = me.y - 28,
-      phase = e.phase;
-    e.face = sgn(dx);
-    let act;
-    if (e.isBoss) {
+  function beginMove(e, follow = "") {
+    const dist = abs(me.x - e.x),
+      close = dist < 185,
+      high = me.y < 258;
+    let act = follow;
+    if (!act && e.isBoss) {
       const pool = {
-        crusher:
-          dist < 178
-            ? ["shockwave", "leap", "charge"]
-            : ["charge", "fan", "leap"],
-        queen: me.y < 261 ? ["fan", "dive", "storm"] : ["dive", "storm", "fan"],
-        titan:
-          dist < 212
-            ? ["shockwave", "charge", "storm"]
-            : ["storm", "fan", "leap"],
+        crusher: close
+          ? ["shockwave", "leap", "charge"]
+          : ["charge", "fan", "leap"],
+        queen: high ? ["fan", "dive", "storm"] : ["dive", "storm", "fan"],
+        titan: close
+          ? ["shockwave", "charge", "storm"]
+          : ["storm", "fan", "leap"],
+        basalt: high
+          ? ["leap", "shockwave", "charge"]
+          : ["leap", "charge", "shockwave"],
+        frost: close ? ["dive", "fan", "storm"] : ["fan", "storm", "dive"],
+        coil: close
+          ? ["shockwave", "charge", "fan", "storm"]
+          : ["charge", "fan", "storm", "shockwave"],
       }[e.type];
-      let idx = (e.cycle + (phase === 3 ? 1 : 0)) % pool.length;
-      if (pool[idx] === e.last) idx = (idx + 1) % pool.length;
-      act = pool[idx];
-      e.cycle++;
-    } else
+      let i = (e.cycle + (e.phase === 3 ? 1 : 0)) % pool.length;
+      if (pool[i] === e.last) i = (i + 1) % pool.length;
+      act = pool[i];
+    } else if (!act) {
       act = {
         wasp: "dart",
+        pod: "dart",
         beetle: "charge",
         guard: dist < 135 ? "shockwave" : "dart",
-        pod: "dart",
+        scorpion:
+          close && abs(me.y - e.y) < 70 && e.last !== "charge"
+            ? "charge"
+            : "dart",
+        kite: e.cycle % 2 && dist > 147 ? "fan" : "dart",
+        sentry: close && abs(me.y - e.y) < 73 ? "shockwave" : "fan",
       }[e.type];
+    }
+    // Commit to the pattern of the current phase even if the player
+    // damages the enemy halfway through its warning.
+    if (!follow) e.cycle++;
     e.act = e.last = act;
-    const lead = clamp(me.vx * (e.isBoss ? 0.18 : 0.09), -61, 61);
-    e.tx = clamp(
-      me.x + lead,
-      e.isBoss ? arena + 40 : 0,
-      e.isBoss ? arena + W - 40 : arena + W,
-    );
-    e.ty = h;
+    e.tier = e.phase;
+    e.follow = follow;
+    e.locked = false;
     e.sx = e.x;
     e.sy = e.y;
-    e.zones = [e.tx, e.tx - 147, e.tx + 147];
-    if (e.phase === 3) e.zones.push(e.tx + (dx < 0 ? -268 : 268));
-    state(
-      e,
-      "windup",
-      e.isBoss
-        ? (act === "storm" ? 1.08 : 0.82) - (phase - 1) * 0.087
+    e.tint =
+      e.type === "pod"
+        ? "#f6ff51"
+        : e.type === "frost" || e.type === "kite"
+          ? "#65eaff"
+          : e.type === "coil" || e.type === "sentry"
+            ? "#ffd546"
+            : red;
+    const wind = follow
+      ? 0.63
+      : e.isBoss
+        ? (act === "storm" ? 1.06 : 0.86) - 0.072 * (e.tier - 1)
         : e.type === "beetle"
-          ? 0.33
-          : 0.57,
-    );
+          ? 0.43
+          : 0.65;
+    state(e, "windup", wind);
+    trackMove(e);
     if (e.isBoss) sound(24, 0.23);
   }
+  function trackMove(e) {
+    if (e.locked) return;
+    const b = e.isBoss,
+      dx = me.x - e.x;
+    e.face = sgn(dx);
+    e.speed = b ? 271 + 19 * e.tier : e.type === "scorpion" ? 266 : 230;
+    const horizon = clamp(
+      0.08 + (abs(dx) / e.speed) * 0.21,
+      0.1,
+      b ? 0.32 : 0.24,
+    );
+    const lead = clamp(me.vx * horizon, b ? -88 : -59, b ? 88 : 59);
+    const vTime = Math.min(0.19, horizon);
+    const lift = me.ground
+      ? 0
+      : clamp(me.vy * vTime + 650 * vTime * vTime, -54, 60);
+    e.tx = clamp(
+      me.x + lead,
+      b ? arena + 17 : cam + 12,
+      b ? arena + W - 17 : cam + W - 12,
+    );
+    if (e.act === "leap" || e.act === "dive")
+      e.tx = clamp(e.tx, e.left, e.right);
+    e.ty = clamp(me.y - (me.form === 8 ? 16 : 28) + lift, 45, 345);
+    if (e.act === "charge") {
+      const travel = clamp(
+        abs(e.tx - e.x) + (b ? 147 : 42),
+        b ? 224 : 96,
+        b ? 538 : 172,
+      );
+      e.endX = clamp(e.x + e.face * travel, e.left, e.right);
+    } else if (e.act === "dive") {
+      e.endX =
+        e.type === "frost" ? clamp(e.tx + e.face * 233, e.left, e.right) : e.x;
+    } else if (e.act === "storm") {
+      const gap = e.type === "coil" ? 123 : 148;
+      const side = e.tx < arena + W / 2 ? 1 : -1;
+      e.zones = [0, -1, 1, side * 2]
+        .slice(0, e.tier === 3 ? 4 : 3)
+        .map((n) => e.tx + n * gap)
+        .filter((x) => x > arena + 11 && x < arena + W - 11);
+    }
+    // Subdued lines track briefly, then become solidly colored. The last
+    // 450+ ms for aimed shots are fixed, leaving room to dodge the salvo.
+    e.locked =
+      e.dur - e.rem >=
+      (e.act === "shockwave" || e.type === "beetle" ? 0 : b ? 0.22 : 0.17);
+  }
+  // A volley has one geometry for both warnings and real projectiles.
+  function volley(e, emit) {
+    const y = e.y - e.h * 0.59;
+    const rays =
+      e.act === "dart"
+        ? 0
+        : e.isBoss && (e.tier === 3 || (e.type === "frost" && e.tier >= 2))
+          ? 2
+          : 1;
+    const spread =
+      e.type === "sentry" ? 0.32 : e.type === "frost" ? 0.19 : 0.252;
+    const aim = Math.atan2(e.ty - y, e.tx - e.x);
+    const life = e.isBoss ? 2.45 : 1.92;
+    for (let i = -rays; i <= rays; i++) {
+      const a = aim + i * spread;
+      emit(e.x, y, Math.cos(a) * e.speed, Math.sin(a) * e.speed, life);
+    }
+  }
+  function wave(e, landing, emit) {
+    const speed = landing ? 268 : e.isBoss ? 302 + e.tier * 26 : 244;
+    const duration = landing ? 1.33 : e.isBoss ? 2.1 : 1.06;
+    const x = landing ? e.tx : e.x;
+    for (let d of [-1, 1]) emit(x, e.y - 14, d * speed, duration);
+  }
+  function landingWave(e) {
+    return e.act === "leap" && (e.tier >= 2 || e.type === "basalt");
+  }
+  // Return the same body path used for telegraphing and hit detection.
+  function arc(e, q) {
+    const lift = Math.sin(Math.PI * q);
+    if (e.act === "dive") {
+      const edge = q < 0.5 ? e.sx : e.endX;
+      return [edge + (e.tx - edge) * lift, e.sy + (354 - e.sy) * lift];
+    }
+    return [
+      e.sx + (e.tx - e.sx) * q,
+      e.sy - lift * (e.type === "basalt" ? 196 : 185),
+    ];
+  }
   function fire(e) {
-    const x = e.x,
-      y = e.y - e.h * 0.59;
-    const dir = e.face,
-      b = e.isBoss;
-    let dur = 0.37;
-    if (e.act === "charge") dur = b ? 0.86 : 0.42;
-    if (e.act === "dive" || e.act === "leap") dur = 0.87;
+    const b = e.isBoss;
+    let dur = 0.36;
+    if (e.act === "charge") {
+      e.sx = e.x;
+      const speed = b
+        ? (e.type === "coil" ? 722 : 596) + e.tier * 30
+        : e.type === "scorpion"
+          ? 390
+          : 310;
+      dur = Math.max(0.24, abs(e.endX - e.x) / speed);
+    }
+    if (e.act === "dive" || e.act === "leap")
+      dur = e.type === "basalt" ? 1.04 : 0.91;
     if (e.act === "storm") {
       for (const x of e.zones)
-        shoot(x, 6, 0, 550, 15, red, 17, true, "drop", 0.77);
+        shoot(x, 6, 0, 538, 15, e.tint, 16, true, "drop", 0.76);
     }
     if (e.act === "shockwave") {
-      for (let d of [-1, 1])
-        shoot(
-          x,
-          e.y - 14,
-          d * (b ? 310 + e.phase * 27 : 248),
-          0,
-          b ? 16 : 11,
-          red,
-          b ? 16 : 10,
-          true,
-          "wave",
-          b ? 2.1 : 0.94,
-        );
-      shake = b ? 8 : 3;
-      burst(x, e.y, red, 24, 255);
-    }
-    if (["fan", "dart"].includes(e.act)) {
-      const angle = Math.atan2(e.ty - y, e.tx - x);
-      let n = b ? (e.phase === 3 ? 2 : 1) : 0,
-        s = b ? 275 + e.phase * 19 : 222;
-      for (let j = -n; j <= n; j++) {
-        let a = angle + 0.246 * j;
+      wave(e, false, (x, y, vx, life) =>
         shoot(
           x,
           y,
-          Math.cos(a) * s,
-          Math.sin(a) * s,
-          b ? 10 : 7,
-          e.type === "pod" ? "#f6ff51" : red,
-          b ? 13 : 9,
-        );
-      }
+          vx,
+          0,
+          b ? 15 : 11,
+          e.tint,
+          b ? 15 : 10,
+          true,
+          "wave",
+          life,
+        ),
+      );
+      shake = b ? 8 : 3;
+      burst(e.x, e.y, e.tint, 20, 230);
+    }
+    if (e.act === "fan" || e.act === "dart") {
+      volley(e, (x, y, vx, vy, life) =>
+        shoot(x, y, vx, vy, b ? 10 : 7, e.tint, b ? 13 : 9, true, "bolt", life),
+      );
     }
     state(e, "attack", dur);
     sound(["charge", "leap", "shockwave"].includes(e.act) ? 11 : 14, 0.21);
   }
+  function finishMove(e) {
+    if (e.act === "leap") {
+      burst(e.x, e.y, e.tint, 24, 160);
+      shake = 7;
+      if (landingWave(e))
+        wave(e, true, (x, y, vx, life) =>
+          shoot(x, y, vx, 0, 11, e.tint, 12, true, "wave", life),
+        );
+    }
+    // A chained attack has its own explicit warning, never a silent hit.
+    if (e.isBoss && !e.follow && e.tier >= 2) {
+      if (e.type === "coil" && e.act === "charge")
+        return beginMove(e, "shockwave");
+      if (e.type === "frost" && e.act === "dive") return beginMove(e, "fan");
+      if (e.type === "basalt" && e.act === "shockwave" && e.tier === 3)
+        return beginMove(e, "leap");
+    }
+    if (e.type === "kite") {
+      // Cross high above the player before changing sides, respecting patrol limits.
+      e.flank = clamp(me.x + e.face * 123, e.left, e.right);
+      e.flankUntil = t + 1.18;
+    }
+    e.cd = e.isBoss ? 1.38 - e.phase * 0.21 + (e.follow ? 0.22 : 0) : 1.51;
+    e.rest = e.isBoss ? 0.52 : e.act === "charge" ? 0.25 : 0;
+    state(e, "idle", e.cd);
+    e.act = "";
+  }
   function enemyStep(e, dt) {
-    if (e.x > cam + W + 90 || e.x < cam - 150) return;
     if (e.hurt > 0) e.hurt -= dt;
     if (e.state === "dead") {
       e.rem -= dt;
       return;
     }
+    const onScreen = e.x > cam + 6 && e.x < cam + W - 6;
+    if (!e.isBoss && !onScreen && e.state === "windup") {
+      state(e, "idle", 0.42);
+      e.act = "";
+      e.cd = 0.42;
+    }
+    if (e.x > cam + W + 90 || e.x < cam - 150) return;
     if (e.stop > 0) {
       e.stop -= dt;
       return;
@@ -850,49 +1012,51 @@
     e.step += dt;
     e.rem -= dt;
     e.cd -= dt;
+    e.rest = Math.max(0, (e.rest || 0) - dt);
     if (e.state === "windup") {
+      trackMove(e);
       if (e.rem <= 0) fire(e);
     } else if (e.state === "attack") {
       const q = clamp(1 - e.rem / e.dur, 0, 1);
-      if (e.act === "charge")
-        e.x += dt * e.face * (b ? 606 + e.phase * 38 : 314);
-      if (e.act === "dive") {
-        const a = Math.sin(q * Math.PI);
-        e.x = e.sx + (e.tx - e.sx) * a;
-        e.y = e.sy + (355 - e.sy) * a;
-      }
-      if (e.act === "leap") {
-        e.x = e.sx + (e.tx - e.sx) * q;
-        e.y = 358 - Math.sin(Math.PI * q) * 185;
-      }
-      if (e.rem <= 0) {
-        if (e.act === "leap") {
-          burst(e.x, 358, lv.color, 24, 160);
-          shake = 7;
-          if (phase >= 2)
-            for (let d of [-1, 1])
-              shoot(e.x, 343, d * 269, 0, 11, red, 12, true, "wave", 1.25);
-        }
-        e.cd = b ? 1.36 - e.phase * 0.22 : 1.47;
-        state(e, "idle", e.cd);
-        e.act = "";
-      }
-    } else {
-      const aggro =
-        b ||
-        (dist < 365 && abs(dy) < 227 && e.x < cam + W - 10 && e.x > cam + 8);
+      if (e.act === "charge") e.x = e.sx + (e.endX - e.sx) * q;
+      if (e.act === "leap" || e.act === "dive") [e.x, e.y] = arc(e, q);
+      if (e.rem <= 0) finishMove(e);
+    } else if (!e.rest) {
+      const aggro = b || (dist < 377 && abs(dy) < 241 && onScreen);
       let v = 0;
       if (aggro) {
         e.face = sgn(dx);
-        if (!e.air && e.type !== "pod")
-          v = e.face * (dist > (b ? 240 : 84) ? (b ? 86 : 67) : 0);
         if (e.air) {
-          v = e.face * (dist > 255 ? 70 : dist < 131 ? -72 : 0);
-          e.y = e.alt + 22 * Math.sin(e.step * 2.15);
+          const flank = e.type === "kite" && e.flankUntil > t;
+          const goal = e.alt + 22 * Math.sin(e.step * 2.15) - (flank ? 53 : 0);
+          e.y += clamp(goal - e.y, -dt * 151, dt * 151);
+          v = flank
+            ? clamp((e.flank - e.x) / dt, -214, 214)
+            : e.face * (dist > 255 ? 70 : dist < 131 ? -72 : 0);
+        } else if (e.type !== "pod") {
+          const wait = e.type === "sentry" ? 209 : b ? 240 : 84;
+          v =
+            e.face *
+            (dist > wait
+              ? b
+                ? 86
+                : 67
+              : e.type === "sentry" && dist < 123
+                ? -70
+                : 0);
         }
         const canHit =
-          b || (e.type === "beetle" ? dist < 175 && abs(dy) < 48 : dist < 335);
-        if (canHit && e.cd <= 0) beginMove(e);
+          b || (e.type === "beetle" ? dist < 175 && abs(dy) < 48 : dist < 349);
+        // Neighbours cannot wind up on the same beat. An offscreen unit
+        // never holds a slot or releases a stored shot as the camera returns.
+        if (
+          canHit &&
+          e.cd <= 0 &&
+          !foes.some(
+            (o) => o !== e && o.state === "windup" && o.dur - o.rem < 0.44,
+          )
+        )
+          beginMove(e);
       } else if (e.type !== "pod") {
         if (e.x <= e.left + 1 || e.x >= e.right - 1)
           e.face = e.x < e.spawn ? 1 : -1;
@@ -904,6 +1068,7 @@
       }
     }
     e.x = clamp(e.x, e.left, e.right);
+    if (b && e.rest > 0) return;
     if (
       abs(me.x - e.x) < e.w * (e.air ? 0.3 : 0.39) + 10 &&
       me.y > e.y - e.h * 0.82 &&
@@ -923,9 +1088,13 @@
     if (mode !== "play") return;
     t += dt;
     if (wonAt && t > wonAt) return end(true);
+    const oldX = me.x;
     if (!wonAt) heroStep(dt);
     if (mode !== "play") return;
     for (const e of foes) enemyStep(e, dt);
+    if (!wonAt) Omni.animate(me, forms[me.form], oldX, dt);
+    if (!wonAt) Wrist.step(me, dt, "mutant");
+    else Wrist.close();
     foes = foes.filter((e) => e.hp > 0 || e.rem > 0);
     for (const s of shots) {
       s.x += dt * s.vx;
@@ -1075,6 +1244,17 @@
     rect(x - r, y - r, r * 2, r * 2, g);
   }
   function art(i, x, y, w, h, p = 0.5) {
+    if (i >= 3)
+      return ExpeditionArt(
+        c,
+        i - 3,
+        x,
+        y,
+        w,
+        h,
+        p,
+        opt.fx ? (mode === "map" ? uiTime : t) : 0,
+      );
     const dh = 413,
       dw = Math.min(1249, (dh * w) / h);
     if (backdrop.naturalWidth)
@@ -1102,7 +1282,7 @@
   function platform([x, y, w], floating = false) {
     if (x > cam + W + 3 || x + w < cam - 3) return;
     const [light, mid, dark, edge] = lv.floor,
-      lab = stage === 2;
+      lab = stage === 2 || stage === 5;
     const depth = floating ? 24 : 462 - y;
     c.save();
     c.translate(x, y);
@@ -1167,6 +1347,14 @@
         rect(X + 4, 2, u - 7, 2, ice);
         rect(X + 5, 11, u * 0.28, 2, light);
         dot(X + u - 7, 6, 1.4, ink);
+        if (stage === 5) {
+          for (let q = 0; q < 3; q++) {
+            const xx = X + 13 + q * 12;
+            stroke(xx, 12, xx + 4, 16, 1.7, light);
+            stroke(xx + 4, 16, xx, 20, 1.7, light);
+          }
+          if (!floating && r > 0.35) rect(X + 9, 35, 4, depth - 43, "#72eaff");
+        }
       } else {
         if (!floating) {
           poly(
@@ -1230,7 +1418,35 @@
           5,
         );
         stroke(X + 4, 1, X + u - 5, 1, 1.7, ice);
-        if (r > 0.66) {
+        if (stage === 3) {
+          if (r > 0.43) {
+            const bottom = floating ? 18 : 54 + r * 28;
+            poly(
+              "#ff613a",
+              X + 8,
+              4,
+              X + 18,
+              16,
+              X + 16,
+              24,
+              X + 24,
+              bottom,
+              X + 13,
+              22,
+              X + 14,
+              15,
+            );
+            stroke(X + 9, 5, X + 16, 16, 1, light);
+          }
+          if (!floating && r < 0.33)
+            poly(dark, X, 0, X + 7, -9, X + 16, -6, X + 23, 0);
+        } else if (stage === 4) {
+          for (let q = 0; q < 3; q++) {
+            const pos = X + q * 13 + 3;
+            poly("#62deff", pos, 5, pos + 10, 5, pos + 3, 14 + r * 14 + q * 4);
+            poly("#cdffff", pos, 5, pos + 4, 5, pos + 3, 13 + r * 14 + q * 4);
+          }
+        } else if (r > 0.66) {
           for (let z = 0; z < 4; z++) {
             const m = X + u * 0.5;
             poly(
@@ -1260,14 +1476,57 @@
   function warnings(e) {
     const k = clamp(1 - e.rem / e.dur, 0, 1),
       x = e.x,
-      y = e.y - e.h - 15,
-      d = e.face;
+      y = e.y - e.h - 15;
     const warn = "#ff6638",
       glint = "#ffda5c";
+    c.save();
+    if (!e.locked) c.globalAlpha *= 0.57;
+    function lane(x, y, dx) {
+      const d = sgn(dx),
+        width = abs(dx);
+      rect(x, y - 5, dx, 10, "#ff572282");
+      for (let j = 18 + 8 * k; j < width - 8; j += 38) {
+        const u = x + d * j;
+        poly(
+          glint,
+          u - 4 * d,
+          y - 5,
+          u + 2 * d,
+          y,
+          u - 4 * d,
+          y + 5,
+          u + 1 * d,
+          y + 5,
+          u + 7 * d,
+          y,
+          u + 1 * d,
+          y - 5,
+        );
+      }
+    }
     if (e.act === "storm" || e.act === "leap" || e.act === "dive") {
-      for (const a of e.act === "storm" ? e.zones : [e.tx]) {
-        let r = e.act === "storm" ? 18 : 43;
-        if (e.act === "storm") {
+      const storm = e.act === "storm";
+      if (!storm) {
+        c.setLineDash([5, 6]);
+        c.lineDashOffset = -k * 26;
+        c.beginPath();
+        for (let i = 0; i <= 44; i++) {
+          const [ax, ay] = arc(e, i / 44);
+          c.lineTo(ax, ay - e.h * 0.41);
+        }
+        c.lineWidth = 3.7;
+        c.strokeStyle = ink;
+        c.stroke();
+        c.lineWidth = 1.55;
+        c.strokeStyle = glint;
+        c.stroke();
+        c.setLineDash([]);
+      }
+      if (landingWave(e))
+        wave(e, true, (x, y, v, life) => lane(x, y, v * life));
+      for (const a of storm ? e.zones : [e.tx]) {
+        const r = storm ? 20 : e.w * (e.air ? 0.3 : 0.39);
+        if (storm) {
           rect(a - r, 0, 2 * r, 358, "#ff43393a");
           stroke(a, 0, a, 358, 1.2, warn);
         }
@@ -1291,36 +1550,23 @@
         );
       }
     } else if (e.act === "dart" || e.act === "fan") {
-      c.setLineDash([6, 4]);
-      stroke(x, e.y - e.h * 0.59, e.tx, e.ty, 1.3, "#ff5b3ce5");
+      c.setLineDash([6, 5]);
+      c.lineDashOffset = -22 * k;
+      volley(e, (x, y, vx, vy, life) => {
+        const X = x + life * vx,
+          Y = y + life * vy;
+        stroke(x, y, X, Y, 3.6, "#401421bd");
+        stroke(x, y, X, Y, 1.45, "#ffb475");
+      });
       c.setLineDash([]);
-      ring(e.tx, e.ty, 5 + (1 - k) * 7, 1.2, "#ffb493");
-    } else {
-      for (const v of e.act === "shockwave" ? [-1, 1] : [d]) {
-        let wide = v > 0 ? e.right - x : x - e.left;
-        if (e.act === "shockwave") wide = 185;
-        const w = Math.min(e.isBoss ? 500 : 131, wide);
-        rect(x, e.y - 10, v * w, 9, "#ff572276");
-        for (let j = 22; j < w - 6; j += 25) {
-          let u = x + v * (j + 8 * k);
-          poly(
-            glint,
-            u,
-            e.y - 14,
-            u + 7 * v,
-            e.y - 8,
-            u,
-            e.y - 2,
-            u - 4 * v,
-            e.y - 2,
-            u + 2 * v,
-            e.y - 8,
-            u - 4 * v,
-            e.y - 14,
-          );
-        }
-      }
+      ring(e.tx, e.ty, 5 + (1 - k) * 7, 3.6, ink);
+      ring(e.tx, e.ty, 5 + (1 - k) * 7, 1.55, glint);
+    } else if (e.act === "shockwave") {
+      wave(e, false, (x, y, v, life) => lane(x, y, v * life));
+    } else if (e.act === "charge") {
+      lane(x, e.y - e.h * 0.34, e.endX - x);
     }
+    c.restore();
     dot(x, y, 10, ink);
     ring(x, y, 9, k * 3 + 1, warn);
     txt("!", x, y + 0.5, 13, glint, "center", "Title");
@@ -1333,7 +1579,7 @@
     c.translate(e.x, e.y);
     c.scale(e.face, 1);
     const hit = e.hurt > 0 && e.hp > 0;
-    drawFoe(
+    drawHostile(
       c,
       e.type,
       t + e.spawn * 0.01,
@@ -1357,33 +1603,26 @@
   function player(m = me, tick = t) {
     const t = tick,
       f = forms[m.form],
-      st =
-        m.flash > 0.07
-          ? "hurt"
-          : m.swing || m.dash
-            ? "attack"
-            : !m.ground
-              ? m.vy < 0
-                ? "jump"
-                : "fall"
-              : abs(m.vx) > 28
-                ? "move"
-                : "idle";
+      motion = m.motion;
+    const st =
+      m.flash > 0.07
+        ? "hurt"
+        : m.swing || m.dash
+          ? "attack"
+          : motion?.state || "idle";
     const q =
       st === "attack"
-        ? clamp(1 - m.swing / m.rate, 0, 1)
+        ? clamp(1 - m.swing / (m.rate || 1), 0, 1)
         : st === "hurt"
-          ? 1 - m.flash / 0.25
-          : st === "fall"
-            ? clamp(m.vy / 600, 0, 1)
-            : st === "jump"
-              ? clamp(1 + m.vy / f.jump, 0, 1)
-              : (t * 2) % 1;
+          ? clamp(1 - m.flash / 0.25, 0, 1)
+          : !m.ground
+            ? motion?.airQ || 0
+            : (t * 2) % 1;
     if (m.ground) oval(m.x, m.y + 1, 22, 4, "#100c1d94");
     c.save();
     c.translate(m.x, m.y);
     c.scale(m.face, 1);
-    if (m.dash) {
+    if (m.dash || (m.dodge && !m.rolling)) {
       for (let j = 0; j < 6; j++)
         stroke(
           -13,
@@ -1395,7 +1634,8 @@
         );
       if (f.id === 13) c.globalAlpha = 0.48;
     }
-    if (m.inv > 0 && Math.floor(t * 13) % 2) c.globalAlpha *= 0.58;
+    if (m.inv > 0 && !m.rolling && !m.dodge && Math.floor(t * 13) % 2)
+      c.globalAlpha *= 0.58;
     if (m.change > 0) glow(0, -28, 67, lime);
     if (f.id === 5 && st === "attack" && q > 0.16) {
       const ext = Math.max(0, Math.sin(((q - 0.16) / 0.84) * Math.PI)) ** 0.5;
@@ -1409,7 +1649,7 @@
       }
       poly("#baff44", 178 * ext, -46, 194 * ext, -42, 178 * ext, -37);
     }
-    drawAlien(c, f.id, t, st, q);
+    drawAlien(c, f.id, t, st, q, motion);
     if (m.change > 0)
       ring(0, -31, 56 * (1 - m.change / 0.32), 10 * m.change, lime);
     c.restore();
@@ -1454,7 +1694,19 @@
   function hud() {
     const f = forms[me.form];
     plate(17, 15, 203, 47, ink + "f3", 9);
-    plate(19, 17, 39, 43, "#345448", 7);
+    plate(19, 17, 39, 43, Omnitrix.active ? "#754234" : "#345448", 7);
+    plate(20, 18, 37, 41, f.color + "33", 7);
+    if (Omnitrix.active) {
+      plate(20, 62, 109, 16, "#ffdc67", 3);
+      txt(
+        me.extraJump ? "MASTER   /   +1 JUMP" : "MASTER   /   AIRBORNE",
+        74,
+        70.5,
+        10.5,
+        ink,
+        "center",
+      );
+    }
     c.save();
     c.beginPath();
     c.rect(19, 17, 39, 43);
@@ -1464,44 +1716,72 @@
     drawAlien(c, f.id, t, "idle", 0);
     c.restore();
     txt(f.name.toUpperCase(), 67, 28, 13.3, f.color, "left", "Title", 126);
-    txt("" + me.hp, 210, 28, 11, ice, "right", "Digits");
+    txt("" + me.hp, 210, 28, 11, me.hp <= 30 ? red : ice, "right", "Digits");
     rect(67, 39, 143, 9, "#365053");
     rect(67, 39, me.hp * 1.43, 9, me.hp < 30 ? red : lime);
     rect(67, 39, me.hp * 1.43, 2, "#ffffff6b");
+    for (let j = 1; j < 10; j++) rect(66.4 + j * 14.3, 39, 1.2, 9, "#041719b7");
     rect(67, 51, 143, 3, "#456065");
-    rect(67, 51, 143 * (1 - me.cool / (me.rate || 1)), 3, "#76e6ea");
-    plate(600, 15, 113, 34, ink + "ed");
-    dna(618, 32, lime);
-    txt(loot.filter((q) => q.i < 3 && q.got).length + "/3", 634, 33, 13);
-    txt(String(score).padStart(5, "0"), 701, 33, 12, ice, "right", "Digits");
+    rect(67, 51, 143 * clamp(1 - me.cool / (me.rate || 1), 0, 1), 3, "#76e6ea");
+    if (!Wrist.active) {
+      plate(600, 15, 113, 34, ink + "ed");
+      dna(618, 32, lime);
+      txt(loot.filter((q) => q.i < 3 && q.got).length + "/3", 634, 33, 13);
+      txt(String(score).padStart(5, "0"), 701, 33, 12, ice, "right", "Digits");
+    }
     plate(719, 15, 33, 34, ink + "ed");
     rect(730, 25, 4, 14, ice);
     rect(737, 25, 4, 14, ice);
-    hot(719, 15, 33, 34, pause);
+    hot(708, 5, 57, 55, pause);
+    hot(17, 12, 203, 53, () => Wrist.toggle("mutant"));
+    if (me.hp <= 30) {
+      const v = c.createRadialGradient(W / 2, H / 2, 208, W / 2, H / 2, 420);
+      v.addColorStop(0, "#fa332500");
+      v.addColorStop(1, "#fa33253d");
+      rect(0, 0, W, H, v);
+    }
     if (boss) {
       const a = boss;
       plate(212, 382, 344, 36, ink + "f7", 8);
       txt(lv.title.toUpperCase(), 226, 394, 12, ice, "left", "Cond");
-      const msg = {
-        charge: "INVESTIDA",
-        leap: "SALTO",
-        fan: "RAJADA",
-        dive: "MERGULHO",
-        storm: "CHUVA ÁCIDA",
-        shockwave: "IMPACTO",
-      }[a.act];
+      const msg =
+        a.rest > 0
+          ? "ATTACK!"
+          : {
+              charge: "CHARGE",
+              leap: "LEAP",
+              fan: "BURST",
+              dive: "DIVE",
+              storm:
+                a.type === "frost"
+                  ? "BLIZZARD"
+                  : a.type === "coil"
+                    ? "STORM"
+                    : "ACID RAIN",
+              shockwave: "SHOCKWAVE",
+            }[a.act];
       txt(
-        (msg ? msg + "    /    " : "") + "ESTÁGIO 0" + a.phase,
+        (msg ? msg + "    /    " : "") + "PHASE 0" + a.phase,
         542,
         394,
         11.2,
-        msg ? "#ffb261" : lv.color,
+        a.rest > 0 ? lime : msg ? "#ffb261" : lv.color,
         "right",
       );
       rect(226, 403, 316, 6, "#522d3f");
+      rect(
+        226,
+        403,
+        316 * clamp((a.hp + (a.hurt > 0 ? 4 : 0)) / a.max, 0, 1),
+        6,
+        "#ffe3b5",
+      );
       rect(226, 403, 316 * clamp(a.hp / a.max, 0, 1), 6, red);
+      if (a.rest > 0) rect(226, 414, 316 * clamp(a.rest / 0.52, 0, 1), 2, lime);
       for (let x of [0.32, 0.65]) rect(225.5 + 316 * x, 403, 2, 6, ink);
     } else {
+      c.save();
+      if (TouchPad.enabled) c.translate(283, 0);
       plate(17, 388, 167, 29, ink + "e6");
       txt("0" + (stage + 1) + "   /   " + lv.tag, 29, 399, 10.5, ice);
       txt(
@@ -1515,13 +1795,34 @@
       );
       rect(29, 406, 142, 3, "#ffffff44");
       rect(29, 406, 142 * clamp(me.x / arena, 0, 1), 3, lv.accent);
-      plate(585, 388, 167, 29, ink + "e6");
-      dna(602, 402, lime);
-      txt("Z    TROCAR ALIEN", 621, 403, 12, ice);
-      txt("›", 738, 401, 20, lime, "right");
-      hot(585, 388, 167, 29, wheel);
+      for (const ix of [
+        Math.floor(lv.blocks.length / 2),
+        lv.blocks.length - 1,
+      ]) {
+        const px = lv.blocks[ix][0] + 58,
+          X = 29 + (142 * px) / arena;
+        poly(
+          respawn.x >= px ? lime : ice,
+          X - 3,
+          407.5,
+          X,
+          404,
+          X + 3,
+          407.5,
+          X,
+          411,
+        );
+      }
+      c.restore();
+      if (!TouchPad.enabled) {
+        plate(585, 388, 167, 29, ink + "e6");
+        dna(602, 402, lime);
+        txt("Z    SWITCH ALIEN", 621, 403, 12, ice);
+        txt("›", 738, 401, 20, lime, "right");
+        hot(585, 388, 167, 29, () => Wrist.toggle("mutant"));
+      }
     }
-    if (t < showUntil) {
+    if (t < showUntil && !Wrist.active) {
       c.save();
       c.globalAlpha = Math.min(1, (showUntil - t) * 4);
       c.font = "18px Title";
@@ -1591,24 +1892,43 @@
     rect(0, 0, W, H, "#04151bf0");
     for (let j = 0; j < 19; j++)
       stroke(j * 64 - 63, 0, j * 64 - 256, H, 1, "#9de4b00b");
-    txt("CAMPANHA EXTRA    /    SELEÇÃO DE FASE", 43, 39, 12, lime);
-    txt("OPERAÇÃO MUTANTE", 42, 77, 40, ice, "left", "Title");
+    txt("BONUS CAMPAIGN    /    LEVEL SELECT", 43, 39, 12, lime);
+    txt("OPERATION MUTANT", 42, 77, 40, ice, "left", "Title");
+    const page = Math.floor(sel / 3);
+    for (let j = 0; j < 2; j++) {
+      const x = 43 + j * 196,
+        on = page === j;
+      plate(x, 99, 188, 29, on ? lime : "#294446");
+      txt(
+        j ? "02   /   RUPTURE    ›" : "01   /   ORIGIN",
+        x + 94,
+        114,
+        13.4,
+        on ? ink : ice,
+        "center",
+        "Cond",
+      );
+      hot(x, 94, 188, 40, () => {
+        sel = j * 3;
+      });
+    }
     txt(
-      "Destrua os três mutantes e recupere as amostras de DNA.",
-      44,
-      115,
-      13.4,
-      ice,
-      "left",
-      "Body",
+      "DNA   " + Omnitrix.dna + " / 18",
+      721,
+      114,
+      13,
+      lime,
+      "right",
+      "Digits",
     );
     plate(633, 29, 93, 27, "#25423e");
-    txt("ESC   VOLTAR", 679, 43, 11.5, ice, "center");
-    hot(633, 29, 93, 27, exit);
-    for (let i = 0; i < 3; i++) {
+    txt(TouchPad.enabled ? "BACK" : "ESC   BACK", 679, 43, 11.5, ice, "center");
+    hot(622, 16, 115, 52, exit);
+    for (let j = 0; j < 3; j++) {
+      const i = page * 3 + j;
       const l = terrain[i],
         active = i === sel,
-        x = 43 + 231 * i,
+        x = 43 + 231 * j,
         y = active ? 139 : 147,
         w = 220,
         h = 200;
@@ -1631,9 +1951,9 @@
       rect(x, y + 55, w, 87, sh);
       c.save();
       c.translate(x + 116, y + 134);
-      const scale = [1.09, 0.91, 0.8][i];
+      const scale = [1.09, 0.91, 0.8, 0.84, 0.82, 0.82][i];
       c.scale(-scale, scale);
-      drawFoe(c, l.boss, uiTime, active ? "move" : "idle", 0.14);
+      drawHostile(c, l.boss, uiTime, active ? "move" : "idle", 0.14);
       c.restore();
       rect(x, y + 141, w, 59, active ? lime : "#102c30");
       txt(
@@ -1647,7 +1967,7 @@
         w - 24,
       );
       txt(
-        "CHEFE   /   " + l.title.toUpperCase(),
+        "BOSS   /   " + l.title.toUpperCase(),
         x + 14,
         y + 183,
         11.3,
@@ -1672,14 +1992,24 @@
       );
     }
     txt(
-      "A / D   Mover       W   Pular       J   Atacar       Z   Omnitrix       Esc   Pausa",
+      TouchPad.enabled
+        ? "Tap a mission to start."
+        : "A / D   Move     W   Jump     J   Attack     L   Dodge     Z   Omnitrix",
       43,
       386,
       13.5,
       "#d3eade",
     );
     plate(566, 368, 160, 35, lime, 8);
-    txt("ENTER    JOGAR   ›", 646, 386, 15, ink, "center", "Title");
+    txt(
+      TouchPad.enabled ? "PLAY   ›" : "ENTER    PLAY   ›",
+      646,
+      386,
+      15,
+      ink,
+      "center",
+      "Title",
+    );
     hot(566, 368, 160, 35, () => start(sel));
   }
   const shortcuts = [
@@ -1699,9 +2029,11 @@
   ];
   const classicOrder = [1, 3, 5, 6, 8, 7, 9, 10, 11, 12, 2, 4];
   function wheel() {
+    Wrist.close();
     turn = classicOrder.indexOf(me.form);
     if (turn < 0) turn = 0;
     held.clear();
+    fingers.clear();
     taps.clear();
     mode = "choose";
     BenAudio.duck(true);
@@ -1712,7 +2044,7 @@
     mute = onMute;
     activePad = null;
     Heroes.load(game);
-    ratio = options.hd ? 2.5 : 1.5;
+    ratio = options.hd ? (TouchPad.enabled ? 2 : 2.5) : 1.5;
     el.width = W * ratio;
     el.height = H * ratio;
     el.hidden = false;
@@ -1733,23 +2065,93 @@
       mode = "closed";
       el.hidden = true;
       held.clear();
+      fingers.clear();
       taps.clear();
       cb(i);
       return;
     }
     mode = "play";
     BenAudio.duck(false);
-    change(i);
+    Wrist.activate("mutant", i);
     held.clear();
+    fingers.clear();
     taps.clear();
   }
   function selector() {
     rect(0, 0, W, H, "#041419ed");
+    const master = Omnitrix.active,
+      free = Omnitrix.unlocked;
+    const accent = master ? "#ffdf65" : lime;
+    for (const r of [158, 166, 226, 244, 269, 273, 314, 344]) {
+      ring(372, 218, r, 2, accent + "0b");
+    }
+    for (let j = 0; j < 72; j++) {
+      let a = (tau * j) / 72,
+        rx = Math.cos(a),
+        ry = Math.sin(a);
+      stroke(
+        372 + rx * 242,
+        218 + ry * 242,
+        372 + rx * 262,
+        218 + ry * 262,
+        j % 3 ? 1.4 : 4,
+        accent + "0d",
+      );
+    }
     txt("OMNITRIX", 43, 42, 33, ice, "left", "Title");
-    txt("12 FORMAS", 198, 48, 13.5, lime);
+    plate(197, 19, 264, 44, master ? accent : "#26504a", 7);
+    plate(199, 21, 260, 40, master ? "#362d20" : "#0b2427", 6);
+    txt("MASTER CONTROL", 211, 35, 14.4, free ? accent : ice, "left", "Cond");
+    txt(
+      free ? (master ? "ACTIVE" : "ENABLE") : Omnitrix.dna + " / 9 DNA",
+      446,
+      35,
+      13,
+      accent,
+      "right",
+    );
+    if (free) {
+      txt(
+        master ? "Tap to disable" : "Tap to enable",
+        211,
+        51,
+        11.5,
+        ice,
+        "left",
+        "Body",
+      );
+      plate(414, 44, 31, 12, master ? accent : "#375553", 4);
+      dot(master ? 438 : 421, 50, 4.1, master ? ink : ice);
+      hot(197, 12, 264, 56, () => {
+        Omnitrix.toggle();
+        sound(23, 0.15);
+      });
+    } else {
+      for (let j = 0; j < 9; j++)
+        plate(
+          211 + j * 26.5,
+          48,
+          23,
+          6,
+          Omnitrix.dna > j ? lime : "#395958",
+          2,
+        );
+    }
     plate(584, 23, 139, 35, "#34534a");
-    txt("0   VOLTAR AO BEN", 654, 41, 12.5, ice, "center");
-    hot(584, 23, 139, 35, () => choose(0));
+    txt(
+      TouchPad.enabled ? "BACK TO BEN" : "0   BACK TO BEN",
+      654,
+      41,
+      12.5,
+      ice,
+      "center",
+    );
+    hot(580, 13, 158, 54, () => choose(0));
+    if (TouchPad.enabled) {
+      plate(475, 23, 99, 35, "#243d3b");
+      txt("CLOSE", 525, 41, 13, ice, "center");
+      hot(466, 13, 112, 54, () => keyDown("Escape"));
+    }
     for (let j = 0; j < 12; j++) {
       const id = classicOrder[j],
         f = forms[id],
@@ -1758,23 +2160,39 @@
         on = j === turn;
       plate(x, y, 106, 123, on ? lime : "#3d625e", 8);
       plate(x + 2, y + 2, 102, 119, on ? "#2e4935" : "#112e30", 7);
+      plate(x + 2, y + 2, 102, 95, f.color + (on ? "2c" : "10"), 7);
+      poly(
+        f.color,
+        x + 79,
+        y + 2,
+        x + 104,
+        y + 2,
+        x + 104,
+        y + 6,
+        x + 75,
+        y + 6,
+      );
+      ring(x + 53, y + 55, 38, 1, f.color + "36");
       glow(x + 53, y + 62, 44, f.color);
+      oval(x + 53, y + 92, 30, 3, "#0313168c");
       c.save();
       c.translate(x + 52 + (id === 6 ? 6 : 0), y + 94);
       const scale = id === 8 ? 1.67 : id === 7 ? 0.96 : 1.05;
       c.scale(scale, scale);
       drawAlien(c, f.id, uiTime, on ? "move" : "idle", 0);
       c.restore();
-      plate(x + 6, y + 6, 20, 19, on ? lime : ink, 4);
-      txt(
-        shortcuts[id],
-        x + 16,
-        y + 16.5,
-        11,
-        on ? ink : ice,
-        "center",
-        "Digits",
-      );
+      if (!TouchPad.enabled) {
+        plate(x + 6, y + 6, 20, 19, on ? lime : ink, 4);
+        txt(
+          shortcuts[id],
+          x + 16,
+          y + 16.5,
+          11,
+          on ? ink : ice,
+          "center",
+          "Digits",
+        );
+      }
       rect(x + 2, y + 98, 102, 18, on ? lime : ink);
       txt(
         f.name.toUpperCase(),
@@ -1797,11 +2215,36 @@
     }
     const f = forms[classicOrder[turn]];
     txt(f.name.toUpperCase(), 44, 366, 20, f.color, "left", "Title");
-    txt(f.skill, 44, 394, 14, ice, "left", "Body");
     txt(
-      classicPick
-        ? "SETAS   Selecionar        ENTER   Transformar        TAB   Voltar"
-        : "SETAS   Selecionar        ENTER   Transformar        Z   Voltar",
+      free
+        ? master
+          ? (TouchPad.enabled ? "QUICK SWAP" : "C   QUICK SWAP") +
+            "   /   DOUBLE JUMP   /   QUICK DODGE"
+          : "ENABLE MASTER CONTROL ABOVE"
+        : "FINISH THE CAMPAIGN OR COLLECT 9 DNA SAMPLES",
+      723,
+      362,
+      12.8,
+      accent,
+      "right",
+      "Cond",
+      435,
+    );
+    txt(
+      TouchPad.enabled ? f.skill.replace("↑", "Jump") : f.skill,
+      44,
+      394,
+      14,
+      ice,
+      "left",
+      "Body",
+    );
+    txt(
+      TouchPad.enabled
+        ? "TAP AN ALIEN TO TRANSFORM"
+        : classicPick
+          ? "ARROWS   Select        ENTER   Transform        TAB   Back"
+          : "ARROWS   Select        ENTER   Transform        Z   Back",
       723,
       389,
       12.5,
@@ -1812,24 +2255,24 @@
   function menuItems() {
     if (mode === "pause")
       return [
-        ["Continuar", resume],
-        ["Reiniciar do ponto salvo", () => start(stage, respawn)],
-        ["Escolher fase", toMap],
-        ["Menu principal", exit],
+        ["Resume", resume],
+        ["Restart from checkpoint", () => start(stage, respawn)],
+        ["Level select", toMap],
+        ["Main menu", exit],
       ];
     if (mode === "fail")
       return [
-        ["Tentar novamente", () => start(stage, respawn)],
-        ["Escolher fase", toMap],
-        ["Menu principal", exit],
+        ["Retry", () => start(stage, respawn)],
+        ["Level select", toMap],
+        ["Main menu", exit],
       ];
     return [
       [
-        stage < 2 ? "Próxima fase" : "Escolher fase",
-        stage < 2 ? () => start(stage + 1) : toMap,
+        stage < terrain.length - 1 ? "Next level" : "Level select",
+        stage < terrain.length - 1 ? () => start(stage + 1) : toMap,
       ],
-      ["Jogar de novo", () => start(stage)],
-      ["Menu principal", exit],
+      ["Play again", () => start(stage)],
+      ["Main menu", exit],
     ];
   }
   function panel() {
@@ -1846,7 +2289,7 @@
       "center",
     );
     txt(
-      win ? "FASE CONCLUÍDA" : fail ? "TENTE DE NOVO" : "PAUSA",
+      win ? "LEVEL COMPLETE" : fail ? "TRY AGAIN" : "PAUSED",
       384,
       143,
       29,
@@ -1860,10 +2303,12 @@
             loot.filter((q) => q.i < 3 && q.got).length +
             " / 3      •      " +
             score +
-            " PONTOS"
+            " POINTS"
         : fail
-          ? "Você volta ao último ponto de controle."
-          : "Z troca de alien    •    M controla o som",
+          ? "You’ll return to the last checkpoint."
+          : TouchPad.enabled
+            ? "Tap the Omnitrix to switch aliens"
+            : "Z   Switch aliens    •    M   Toggle sound",
       384,
       177,
       12,
@@ -1871,6 +2316,21 @@
       "center",
       "Body",
     );
+    if (win)
+      txt(
+        justUnlocked
+          ? "MASTER CONTROL UNLOCKED • ENABLE IT IN THE OMNITRIX"
+          : Omnitrix.unlocked
+            ? "DNA SAVED    " + Omnitrix.dna + " / 18"
+            : "MASTER CONTROL    " + Omnitrix.dna + " / 9 DNA",
+        384,
+        335,
+        11.4,
+        lime,
+        "center",
+        "Cond",
+        277,
+      );
     menuItems().forEach(([s, run], i) => {
       let y = 202 + i * 36;
       plate(257, y, 254, 30, i === winner ? lime : "#183531");
@@ -1881,15 +2341,18 @@
   function pause() {
     if (classicPick) return;
     if (mode !== "play" && mode !== "choose") return;
+    Wrist.close();
     mode = "pause";
     winner = 0;
     held.clear();
+    fingers.clear();
     taps.clear();
     BenAudio.duck(true);
   }
   function resume() {
     mode = "play";
     held.clear();
+    fingers.clear();
     taps.clear();
     BenAudio.duck(false);
   }
@@ -1898,12 +2361,14 @@
     BenAudio.duck(false);
     sound(2);
     held.clear();
+    fingers.clear();
     taps.clear();
   }
   function exit() {
     mode = "closed";
     el.hidden = true;
     held.clear();
+    fingers.clear();
     taps.clear();
     BenAudio.duck(false);
     leave();
@@ -1928,7 +2393,7 @@
     if (mode === "map") {
       if (back) exit();
       else if (enter) start(sel);
-      else sel = (sel + (side || move) + 3) % 3;
+      else sel = (sel + (side || move) + terrain.length) % terrain.length;
     } else if (mode === "play" || mode === "choose") {
       const id = shortcuts.indexOf(k.replace(/^(Digit|Numpad|Key)/, ""));
       if (mode === "choose") {
@@ -1938,7 +2403,11 @@
         else if (enter) choose(classicOrder[turn]);
         else turn = (turn + side + move * 6 + 12) % 12;
       } else if (back) pause();
-      else if (k === "KeyZ" || k === "Tab") wheel();
+      else if (k === "KeyZ") Wrist.toggle("mutant");
+      else if (k === "Tab") wheel();
+      else if (k === "padPrev" || k === "padNext")
+        Wrist.turn(k === "padPrev" ? -1 : 1);
+      else if (k === "KeyC") Frontier.quick();
       else if (id >= 0) change(id);
       else {
         held.add(k);
@@ -1995,7 +2464,20 @@
     el.style.cursor = a ? "pointer" : "default";
     a?.focus?.();
   };
-  el.onclick = (e) => target(e)?.run();
+  // A touch can open an overlay before Android dispatches its synthetic
+  // click. Only accept a choice if the press began on this same screen.
+  let pressedMode = null;
+  el.onpointerdown = () => {
+    pressedMode = mode;
+  };
+  el.onpointercancel = () => {
+    pressedMode = null;
+  };
+  el.onclick = (e) => {
+    const fromHere = pressedMode === mode;
+    pressedMode = null;
+    if (fromHere || e.detail === 0) target(e)?.run();
+  };
   function pad() {
     const p = Array.from(navigator.getGamepads?.() || []).find(
       (p) => p?.mapping === "standard",
@@ -2008,9 +2490,13 @@
       ArrowLeft: b(14) || p.axes[0] < -0.52,
       ArrowRight: b(15) || p.axes[0] > 0.52,
       KeyZ: b(3),
+      padPrev: b(6) && mode === "play",
+      padNext: b(7) && mode === "play",
+      Tab: b(4) && mode === "play",
       KeyK: b(0) && mode === "play",
       Enter: b(0) && mode !== "play",
       KeyJ: b(2),
+      KeyL: b(5) && mode === "play",
       Escape: b(9) || b(1),
     };
     if (activePad)
@@ -2044,7 +2530,7 @@
     } else if (mode === "map") map();
     else if (mode === "loading") {
       rect(0, 0, W, H, ink);
-      txt("CARREGANDO…", 384, 216, 22, lime, "center", "Title");
+      txt("LOADING…", 384, 216, 22, lime, "center", "Title");
     } else {
       world();
       if (mode === "choose") {
@@ -2057,13 +2543,13 @@
     }
     requestAnimationFrame(frame);
   }
-  async function open(game, options, onLeave, onMute) {
+  async function open(game, options, onLeave, onMute, secondSector = false) {
     opt = options;
     leave = onLeave;
     mute = onMute;
     mode = "loading";
     activePad = null;
-    ratio = options.hd ? 2.5 : 1.5;
+    ratio = options.hd ? (TouchPad.enabled ? 2 : 2.5) : 1.5;
     el.width = W * ratio;
     el.height = H * ratio;
     el.hidden = false;
@@ -2071,10 +2557,12 @@
     try {
       progress = JSON.parse(localStorage.getItem(key)) || [];
     } catch {}
-    sel = Math.max(
-      0,
-      terrain.findIndex((q, i) => !progress[i]),
-    );
+    sel = secondSector
+      ? 3
+      : Math.max(
+          0,
+          terrain.findIndex((q, i) => !progress[i]),
+        );
     frameTime = performance.now();
     requestAnimationFrame(frame);
     await Promise.allSettled([
@@ -2103,6 +2591,50 @@
         Omni.reticle(c, hero, clock);
       } finally {
         c = other;
+      }
+    },
+    quick() {
+      if (mode === "play" && Omnitrix.active)
+        change(me.previous ?? (me.form ? 0 : 1));
+    },
+    get form() {
+      return me?.form ?? 0;
+    },
+    get watchAvailable() {
+      return !!(mode === "play" && me?.hp > 0 && !wonAt);
+    },
+    equip(i) {
+      if (mode === "play") change(i);
+    },
+    get canRoll() {
+      return !!(me && me.form === 0 && me.ground);
+    },
+    get viewportPosition() {
+      return me ? { x: (me.x - cam) / W, y: me.y / H } : null;
+    },
+    get dodgeReady() {
+      return Omni.dodgeReady(me);
+    },
+    back() {
+      keyDown("Escape");
+    },
+    touch(action, down) {
+      if (action === "watch" && down && mode === "play") {
+        wheel();
+        return;
+      }
+      const code = {
+        left: "ArrowLeft",
+        right: "ArrowRight",
+        jump: "KeyK",
+        attack: "KeyJ",
+        dodge: "KeyL",
+      }[action];
+      if (!code) return;
+      if (!down) fingers.delete(code);
+      else if (mode === "play" && !fingers.has(code)) {
+        fingers.add(code);
+        taps.add(code);
       }
     },
     get mode() {

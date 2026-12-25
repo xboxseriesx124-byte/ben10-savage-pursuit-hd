@@ -1,4 +1,4 @@
-// Original four transformations • vector edition: Chama and Bala de Canhão.
+// Original four transformations • vector edition: Heatblast and Cannonbolt.
 // Attach feet and hands to the moving shoulder/hip pivots in logical units.
 window.paintSetD = (() => {
   "use strict";
@@ -91,7 +91,7 @@ window.paintSetD = (() => {
     return x * x * (3 - 2 * x);
   }
   const mix = (a, b, u) => a + (b - a) * u;
-  // Chama
+  // Heatblast
   function magma(d, stroke = 1.1) {
     l(d, orange, stroke + 1.05);
     l(d, lemon, stroke + 0.4);
@@ -107,14 +107,16 @@ window.paintSetD = (() => {
     if (m.run) {
       const angle = m.phase + (near ? pi : 0),
         lift = Math.max(0, -sin(angle));
-      X = 19 * cos(angle) - 9 * lift * lift - 1;
-      Y -= 13.4 * lift;
-      roll = lift * 0.72;
+      X = mix(X, 19 * cos(angle) - 9 * lift * lift - 1, m.run);
+      Y -= 13.4 * lift * m.run;
+      roll = lift * 0.72 * m.run;
     }
     if (m.air) {
-      X = side * (m.fall ? 8 : 13) - 3;
-      Y -= near ? (m.fall ? 6 : 3) : m.fall ? 13 : 11;
-      roll = near ? 0.85 : 0.24;
+      X = side * mix(13, 8, m.fall) - 3;
+      Y -= near ? mix(3, 6, m.fall) : mix(11, 13, m.fall);
+      Y -= (near ? 5.4 : 3.7) * m.apex;
+      X += 4 * m.apex;
+      roll = (near ? 0.85 : 0.24) * (1 - 0.5 * m.fall);
     }
     const [kx, ky] = hinge(x, y, X, Y, 14.3, 15, 1);
     segment(x, y, kx, ky, 1, () => {
@@ -171,12 +173,12 @@ window.paintSetD = (() => {
     let X = front ? 15 : -16,
       Y = front ? -3 : 1.5;
     if (m.run) {
-      X = side * (8 - 18 * m.wave);
-      Y = -9 + 6 * side * m.wave;
+      X = mix(X, side * 8, m.run) - 18 * side * m.wave;
+      Y = mix(Y, -9, m.run) + 6 * side * m.wave;
     }
     if (m.air) {
-      X = side * (m.fall ? 19 : 13);
-      Y = m.fall ? (front ? -6 : -15) : front ? -35 : -32;
+      X = side * (mix(13, 19, m.fall) + m.apex * 5);
+      Y = mix(front ? -35 : -32, front ? -6 : -15, m.fall);
     }
     if (m.hit) {
       X = side * 13 - 2;
@@ -214,7 +216,7 @@ window.paintSetD = (() => {
     at(
       0,
       -5,
-      0.075 * wave - (m.run ? 0.38 : 0) - 0.2 * m.strike,
+      0.075 * wave - 0.38 * m.run - 0.2 * m.strike,
       1,
       0.79 + 0.054 * curl,
     );
@@ -290,7 +292,7 @@ window.paintSetD = (() => {
     fireArm(-1, m);
     pop();
   }
-  // Bala de Canhão
+  // Cannonbolt
   function shield(x, y, a, rx, ry) {
     at(x, y, a, rx / 10, ry / 10);
     e(0, 0, 11.6, 11.6, ink, ink, 1.25);
@@ -318,13 +320,13 @@ window.paintSetD = (() => {
     if (m.run) {
       const phase = m.phase + (near ? pi : 0);
       const lift = Math.max(0, -sin(phase));
-      X = side * 6 + cos(phase) * 13 - 5 * lift;
-      Y -= 6 * lift;
-      roll = 0.39 * lift;
+      X = mix(X, side * 6 + cos(phase) * 13 - 5 * lift, m.run);
+      Y -= 6 * lift * m.run;
+      roll = 0.39 * lift * m.run;
     }
     if (m.air) {
-      X = side * 15 - 2;
-      Y -= near ? 3 : 6;
+      X = side * (12 + 4 * m.fall) - 2 + m.apex * 2;
+      Y -= (near ? 3 : 6) + 3 * m.apex - 2 * m.fall;
       roll = 0.21 * side;
     }
     if (m.hit) X += side * 3;
@@ -361,12 +363,12 @@ window.paintSetD = (() => {
     let X = side * 28 + (far ? 2 : 1),
       Y = far ? -6 : -4;
     if (m.run) {
-      X = side * (25 - 13 * m.wave);
-      Y = -10 + 6 * side * m.wave;
+      X = mix(X, side * 25, m.run) - side * 13 * m.wave;
+      Y = mix(Y, -10, m.run) + 6 * side * m.wave;
     }
     if (m.air) {
-      X = side * (m.fall ? 35 : 30);
-      Y = m.fall ? (far ? -17 : -9) : -25 + side * 1.5;
+      X = side * (mix(30, 35, m.fall) + 4 * m.apex);
+      Y = mix(-25 + side * 1.5, far ? -17 : -9, m.fall);
     }
     if (m.hit) {
       X = side * 33 - 4;
@@ -478,20 +480,25 @@ window.paintSetD = (() => {
     l("M-20 -13Q-15 -21 -6 -23", "#fcfff9d5", 1.7);
     pop();
   }
-  return function paintSetD(ctx, id, t, state, progress = 0) {
+  return function paintSetD(ctx, id, t, state, progress = 0, motion) {
     if (id !== 3 && id !== 4) return;
     c = ctx;
     c.save();
     c.lineJoin = c.lineCap = "round";
     const fireman = id === 4,
-      run = state === "move",
+      gait = state === "hurt" ? state : (motion?.state ?? state),
+      run = gait === "move" ? smooth(motion?.speed ?? 1) : 0,
       attack = state === "attack",
-      fall = state === "fall";
-    const air = state === "jump" || fall,
-      hit = state === "hurt",
+      air = gait === "jump" || gait === "fall",
+      fall =
+        motion && air
+          ? (gait === "fall" ? 0.4 : 0) +
+            (gait === "fall" ? 0.6 : 0.4) * smooth(motion.airQ ?? 0)
+          : +(gait === "fall");
+    const hit = state === "hurt",
       q = Math.max(0, Math.min(1, progress));
     const breathe = sin(4.2 * t + id) * 0.7,
-      phase = t * (fireman ? 13.5 : 11.45);
+      phase = motion?.phase ?? t * (fireman ? 13.5 : 11.45);
     const strike =
       attack && fireman
         ? smooth((q - 0.09) / 0.2) * (1 - smooth((q - 0.56) / 0.44))
@@ -500,21 +507,29 @@ window.paintSetD = (() => {
     const fold =
       attack && !fireman ? smooth(q / 0.126) * smooth((1 - q) / 0.126) : 0;
     const hurt = hit ? sin(pi * q) : 0;
+    const landing = motion?.landing ?? 0,
+      apex = motion?.apex ?? 0;
     const hip =
+      landing * (fireman ? 5 : 3.6) -
+      apex * 1.65 +
       (fireman ? -27 : -16.5) +
-      (run ? cos(phase * 2) * 1.58 : breathe) +
+      mix(breathe, cos(phase * 2) * 1.58, run) +
       wind * 2 +
       hurt * 2 +
       strike * 1.5;
     const lean =
+      landing * 0.135 -
+      apex * 0.12 +
       (fireman ? 0.09 : 0.035) +
-      (run ? (fireman ? 0.32 : 0.14) : 0) +
+      run * (fireman ? 0.32 * (1 - 0.84 * strike) : 0.14) +
       strike * 0.2 +
       (air ? 0.17 : 0) -
       wind * 0.24 -
       hurt * 0.36;
     const m = {
       id,
+      landing,
+      apex,
       t,
       run,
       attack,
@@ -524,7 +539,7 @@ window.paintSetD = (() => {
       q,
       breathe,
       phase,
-      wave: cos(phase),
+      wave: cos(phase) * run,
       strike,
       wind,
       fold,

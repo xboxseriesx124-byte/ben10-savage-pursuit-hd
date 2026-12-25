@@ -1,5 +1,5 @@
 /* Turn keyboard and gamepad edges into the same frame inputs used in
-   Operação Mutante. Discard held inputs on menu transitions and focus loss. */
+   Operation Mutant. Discard held inputs on menu transitions and focus loss. */
 (function (P) {
   "use strict";
   const G = P.Global,
@@ -16,6 +16,8 @@
     75: "jump",
     32: "attack",
     74: "attack",
+    16: "dodge",
+    76: "dodge",
   };
   const aliases = {
     ArrowUp: "up",
@@ -23,6 +25,7 @@
     ArrowLeft: "left",
     ArrowRight: "right",
     Space: "attack",
+    KeyL: "dodge",
   };
   let enabled = true,
     padFresh = true,
@@ -51,6 +54,10 @@
   window.PursuitControls = {
     reset,
     chooseSlot,
+    touch(action, down) {
+      if (down) press("touch-" + action, action);
+      else held.delete("touch-" + action);
+    },
     pressed(...keys) {
       for (const action of held.values())
         for (const k of keys) if (aliases[k] === action) return true;
@@ -126,11 +133,14 @@
       const x = pad.axes[0] || 0,
         y = pad.axes[1] || 0;
       if (btn(9)) next.set("padStart", "pause");
-      if (btn(3)) next.set("padYbutton", "roster");
+      if (btn(3)) next.set("padYbutton", "dial");
+      if (btn(6)) next.set("padLT", "prev");
+      if (btn(7)) next.set("padRT", "next");
       if (btn(4)) next.set("padLB", "roster");
       if (btn(1)) next.set("padB", "ben");
       if (btn(0)) next.set("padA", "jump");
       if (btn(2)) next.set("padX", "attack");
+      if (btn(5)) next.set("padRB", "dodge");
       if (btn(12)) next.set("padUp", "up");
       if (btn(13)) next.set("padDown", "down");
       if (btn(14)) next.set("padLeft", "left");
@@ -144,7 +154,10 @@
       }
       for (const [key, value] of next) {
         if (padKeys.get(key) === value) continue;
-        if (value === "roster")
+        if (value === "dial") Wrist.toggle("story");
+        else if (value === "prev" || value === "next")
+          Wrist.turn(value === "prev" ? -1 : 1);
+        else if (value === "roster")
           window.dispatchEvent(new CustomEvent("pursuitroster"));
         else if (value === "pause")
           window.dispatchEvent(new CustomEvent("pursuitpause"));

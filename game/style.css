@@ -837,8 +837,8 @@ body.calm * {
   clip-path: var(--cut);
 }
 
-/* Campanha clássica. As placas usam os mesmos recortes e a paleta de
-   Operação Mutante. Cada unidade de --px equivale a 1/600 da cena. */
+/* The classic campaign uses the same panel shapes and colors as
+   Operation Mutant. Each --px unit is 1/600 of the scene width. */
 #view {
   --px: calc(var(--v) * 0.25);
   --glass: #06191df3;
@@ -1019,7 +1019,7 @@ body.calm * {
   text-shadow: none;
 }
 #view #boss::before {
-  content: "CHEFE";
+  content: "BOSS";
   position: absolute;
   top: calc(5.5 * var(--px));
   right: calc(12 * var(--px));

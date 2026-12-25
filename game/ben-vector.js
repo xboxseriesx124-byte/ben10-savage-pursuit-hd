@@ -9,10 +9,6 @@
     white = "#fbffff",
     lime = "#c1ff26",
     jade = "#65d428",
-    khaki = "#819645",
-    moss = "#506639",
-    pine = "#2d4029",
-    gold = "#b2c661",
     skin = "#ffcc92",
     light = "#ffe3ab",
     peach = "#dc8351",
@@ -22,10 +18,43 @@
     copper = "#ad572b",
     sun = "#dd8547";
   const { sin, cos, PI, abs, min, max, hypot, atan2 } = Math;
+  // Shirt, fold, trouser highlights and shadows, trim.
+  const kit = [
+    [white, blue, "#819645", "#506639", "#2d4029", "#b2c661", lime],
+    [
+      "#f43123",
+      "#9e1a2a",
+      "#39445a",
+      "#24283e",
+      "#0b1529",
+      "#7188a6",
+      "#ffde37",
+    ],
+    ["#55d4ff", "#1279be", "#d8f3ff", "#779acd", "#3b5185", white, "#bffff6"],
+    [
+      "#302d54",
+      "#151532",
+      "#393155",
+      "#242040",
+      "#100c20",
+      "#635186",
+      "#c278ff",
+    ],
+    ["#36c259", "#108041", "#344764", "#1c2d46", "#111a2e", "#647b99", white],
+    ["#ff9c17", "#d54d11", "#f7f1d6", "#bd8f65", "#693b31", white, "#fff27e"],
+  ];
+  let look, coat, shade, khaki, moss, pine, gold, trim;
   const paths = new Map();
   let c,
     t,
     state,
+    phase,
+    locomotion,
+    landing,
+    apex,
+    tuck,
+    watch,
+    impact,
     p,
     run,
     up,
@@ -123,7 +152,7 @@
       "M-4 -9L.66 -13L6.44 -12L7.71 -8L6.15 -9.42L4.92 -8.13L2.08 -10L-1.41 -6.94L-1.11 -5.45L-3.15 -6.6Z",
       peach,
     );
-    const pinched = max(blink, recoil, defeat);
+    const pinched = max(blink, recoil, defeat, tuck * 0.95);
     part(0, -6.6, 0.028 * breath, 1, 1 - 0.93 * pinched);
     path(
       "M-.49 -1.2Q1.14 -1.31 4.16 -.64L4 .52Q3.44 2.16 1.51 1.56Q.1 1.16 -.49 -1.2Z",
@@ -132,11 +161,11 @@
       0.49,
     );
     path("M5.76 -.75L7.78 -1.85L7.49 .16Q7.13 1.41 5.97 .92Z", white, K, 0.45);
-    const look = 0.37 * (activate + grab);
-    aim(2.78, 0.07 + look, 1.25);
-    aim(6.99, -0.35 + look, 0.82);
+    const gaze = 0.37 * (activate + grab) + (watch ? 0.58 : 0);
+    aim(2.78, 0.07 + gaze, 1.25);
+    aim(6.99, -0.35 + gaze, 0.82);
     end();
-    const angry = punch + brace + fire + recoil;
+    const angry = punch + brace + fire + recoil + (watch ? 0.57 : 0);
     part(0.06, -8.3 + angry * 0.24 - win * 0.25, -0.04 - 0.08 * win);
     area(
       "M-1.36 -1.78Q.35 -1.8 4.59 .84L4.21 1.7L.24 -.11L-1.13 -.66Z M5.25 .91L7.67 -1.4L7.73 -.06L5.53 1.52Z",
@@ -155,7 +184,11 @@
         K,
         0.45,
       );
-    } else if (punch + brace + fire + activate + grab > 0.16 || air) {
+    } else if (
+      punch + brace + fire + activate + grab + tuck > 0.16 ||
+      air ||
+      watch
+    ) {
       line("M2.7 -2.78L4.42 -3.18L6.08 -2.97", K, 0.56);
     } else {
       part(3.8, -3.15, 0, 1 + win * 0.08, 1 + win * 0.4);
@@ -211,6 +244,39 @@
       0.74,
     );
     line("M-5.45 -6.42L-4.91 -6.74L-3.91 -5.69L-4.45 -5.29", burn, 0.5);
+    if (look === 1) {
+      // Tinted racing goggles worn above the eyes.
+      path("M-10 -11L-2 -14L8 -15L9 -10L2 -10L-1 -9L-9 -7Z", navy, K, 1);
+      path(
+        "M-2 -13L3 -14L3 -10L-1 -9ZM4 -14L8 -14.5L8.5 -11L4.8 -10Z",
+        trim,
+        K,
+        0.75,
+      );
+      line("M-1 -11L1 -13M5 -12L6 -13", white, 0.74);
+    } else if (look === 2) {
+      path("M-9 -9L-10 -14Q-8 -22 1 -21Q10 -21 10 -12L-3 -11Z", coat, K, 1.2);
+      path("M-10 -13Q0 -16 10 -14L10 -11Q2 -13 -9 -9Z", white, K, 0.95);
+      dot(-6, -20, 3.2, 3.2, trim, K, 1.2);
+      path("M-8 -4Q-1 1 6 2L6 5Q-6 5 -9 0Z", shade, K, 1);
+      line("M-7 -1Q-1 3 5 3", trim, 1.1);
+    } else if (look === 3) {
+      path("M-9 -10L7 -13L9 -10L-7 -7Z", navy, K, 0.9);
+      line("M-7 -8.8L6 -11", trim, 0.9);
+      path("M-5 -5L3 -3L8 -3L7 2L3 5L-3 2Z", coat, K, 0.88);
+      line("M-2 -2L3 .5L7 -1M2 2L4 3", trim, 0.78);
+    } else if (look === 4) {
+      path("M-10 -9Q-10 -21 1 -20Q8 -20 10 -13L0 -12Z", coat, K, 1.2);
+      path("M-2 -13Q8 -16 14 -12L13 -11L2 -11Z", shade, K, 0.9);
+      line("M1 -18L3 -16L5 -18", white, 1.4);
+    } else if (look === 5) {
+      path("M-8 -6Q-9 -20 0 -20L4 -19Q-6 -18 -5 -6Z", coat, K, 0.92);
+      dot(-6, -6, 4.1, 4.9, navy, K, 1);
+      dot(-6, -6, 2.6, 3.2, coat);
+      line("M-6 -7L-7 -5L-5 -5", trim, 0.8);
+      line("M-5 -4Q-4 .4 2 .3", navy, 1.25);
+      dot(2, 0.1, 1.3, 0.88, K);
+    }
   }
   function trainer(x, y, r, near) {
     part(x, y, r, near ? 1 : 0.95, 1);
@@ -223,29 +289,60 @@
     area("M-3.53 .02L1 -1L.44 .61L4.6 -.67L7 1L9.1 1.33L9.4 2.6L-3.6 2.47Z", K);
     area(
       "M-3.16 -1.21L-1.37 -1.67L-1.98 .49L.25 .08L3 -1.86L4.31 -.64L1.22 1.51L-2.55 1.42Z M5.06 1.23L6.53 .28L8.27 .9L8.87 1.62Z",
-      near ? white : blue,
+      near ? (look ? trim : white) : blue,
     );
     line("M-3 2.36L8.85 2.47", white, 0.94);
     line("M-3 2.31L-.43 2.39", lime, 0.79);
     end();
   }
   function leg(x, y, near) {
-    const a = t * 13.9 + (near ? PI : 0),
+    const a = phase + (near ? PI : 0),
       step = cos(a) * run,
-      lift = max(0, -sin(a)) * run,
       dir = near ? -1 : 1;
-    let ax = dir * (10.18 - 8.9 * run + brace * 2 + punch * 1.4) + step * 15.7,
-      ay = -4.22 - lift * (10.25 - 2.83 * step) - max(0, -step) * 1.9;
+    let lift = max(0, -sin(a)) * run,
+      ax = dir * (10.18 - 8.9 * run + brace * 2 + punch * 1.4) + step * 15.7,
+      ay = -4.22 - lift * (10.25 - 2.83 * step) - max(0, -step) * 1.9,
+      heel = 0.56 * lift + max(0, -step) * 0.23;
+    if (locomotion) {
+      // The ground-contact span travels exactly one world pixel backward
+      // per pixel of player motion, including when the stride is reversed.
+      const d = atan2(-cos(a), sin(a)),
+        q = abs(d);
+      const contact = 0.88,
+        release = 1.38,
+        reach = (contact + release) / 2;
+      const u = max(0, q - contact);
+      const arc =
+        q < contact
+          ? q
+          : q < release
+            ? q - (0.5 * u * u) / (release - contact)
+            : reach * sin(((PI - q) * 0.5 * PI) / (PI - release));
+      const swing = sin((0.5 * PI * u) / (PI - contact));
+      const amount = ease(0, 0.73, run);
+      ax = mix(
+        dir * 10.18,
+        dir * 0.94 - (Math.sign(d) * arc * 92) / (2 * PI * 0.958),
+        amount,
+      );
+      lift = swing * swing * run;
+      heel = run * swing * (0.44 + 0.43 * sin(d));
+      ay = -4.26 - lift * (10.7 - step * 2.3) - 9 * sin(heel);
+    }
     ax += up * (near ? -5.6 : 2.62) + down * (near ? -1.5 : 5.24);
     ay -= near ? up * 6.2 + down * 6.4 : up * 13.6 + down * 3.8;
+    ax += apex * (near ? -2.75 : 1.2);
+    ay -= apex * (near ? 4.5 : 3.2);
     ay -= defeat * (near ? 1.96 : 2.41);
     ax = mix(ax, near ? 2 : 16, grab);
     ax = mix(ax, near ? 18 : 25, defeat);
-    const kx = mix(
+    let kx = mix(
         (x + ax) * 0.5 +
           (near ? 1 : 4.35) +
           3.73 * run +
           lift * 3 +
+          landing * 2.72 +
+          apex * 1.87 +
           up * (near ? 4 : 8) +
           down * (near ? 1 : 3.72) +
           grab * 3,
@@ -261,13 +358,20 @@
         near ? -13 : -7.5,
         defeat,
       );
+    if (tuck) {
+      ax = mix(ax, near ? -5 : 0.75, tuck);
+      ay = mix(ay, near ? -5.4 : -7.3, tuck);
+      kx = mix(kx, near ? 3.9 : 9, tuck);
+      ky = mix(ky, near ? -15.6 : -17.8, tuck);
+    }
     trainer(
       ax,
       ay,
-      0.56 * lift +
-        max(0, -step) * 0.23 +
-        air * (near ? 0.48 : -0.16) -
-        defeat * 0.59,
+      mix(
+        heel + air * (near ? 0.48 : -0.16) - defeat * 0.59,
+        near ? 0.12 : -0.27,
+        tuck,
+      ),
       near,
     );
     bone(kx, ky, ax, ay, 12.4);
@@ -340,11 +444,11 @@
     area("M-1.94 -19.37L2.21 -20.08L3.23 -17.48L.56 -16.44Z", peach);
     path(
       "M-7.21 -14.93L-5.26 -17.69L-2.1 -18.84L2 -17.05L4.27 -18.16L7.51 -15.32L6.72 -8.52L5.14 -6L6.84 -4.52L6.11 -3.48L7.24 -.35L.15 .49L-7.51 .11L-7.34 -2.74L-6.45 -5.91Z",
-      white,
+      coat,
     );
     area(
       "M-6.75 -15.16L-4.34 -16.62L-3.29 -12.59L-1.73 -12.17L-5.22 -9.11L-3.64 -8.98L-5.68 -5.86L-1.72 -6.42L-4.64 -5.06L-2.37 -3.5L2.36 -3.18L5.69 -4.39L5.15 -2.33L6.23 -.75L.67 -.35L-6.99 -.32L-6.71 -2.76L-5.77 -5.39Z",
-      blue,
+      shade,
     );
     area(
       "M-3.34 -17.91L-2.08 -19.21L1.53 -17.64L4.1 -18.69L5.29 -17.35L4.16 -15.62L4.79 -11.31L3.44 -5.11L4.54 -.16L-.41 .72L-.91 -3.61L.37 -12.17L-.07 -15.31Z",
@@ -355,8 +459,29 @@
       navy,
     );
     line("M-6.31 -1.36L-1.45 -1.21M5.21 -1.45L5.76 -1.48", grey, 0.61);
+    if (look === 1) {
+      area("M-6 -14L1 -11L7 -14L7 -11L1 -8L-6 -11Z", white);
+      area("M-6 -5H-4V-3H-6ZM-4 -3H-2V-1H-4ZM-2 -5H0V-3H-2Z", white);
+      line("M2 -17V-1", trim, 0.85);
+    } else if (look === 2) {
+      path("M-6 -16L2 -14L7 -17L7 -12L3 -11L-6 -13Z", white, K, 0.72);
+      line("M-5 -10L1 -8L6 -10M-5 -6L1 -4L6 -6", trim, 1.15);
+    } else if (look === 3) {
+      area("M-6 -16L2 -11L7 -15L6 -11L2 -7L-5 -12Z", trim);
+      line("M-5 -9L2 -5L5 -8", trim, 0.72);
+    } else if (look === 4) {
+      path("M-7 -16L-4 -19L1 -14L.6 -.6L-6 0Z", coat, K, 0.8);
+      line("M-5 -12H.6M4 -12H7", white, 2.1);
+      dot(-1.9, -11.9, 3.5, 3.5, K, white, 0.6);
+      line("M-3.6 -13V-11M-2.1 -13.2H-.5V-10.7H-2.1Z", white, 0.64);
+    } else if (look === 5) {
+      path("M-6 -17L1 -13L7 -16L6 -10L3 -7L-6 -10Z", white, K, 0.9);
+      area("M2 -13L-.2 -10H2L1 -8L4 -11H2Z", shade);
+      line("M-5 -5H6", trim, 1.1);
+    }
   }
   function dial(x, y, r) {
+    const red = watch?.red || (locomotion && window.Wrist?.red);
     part(x, y, r);
     path(
       "M-4.33 -2.25L-3.72 -4L2.26 -4.26L3.54 -2.59L4.11 2.68L2.91 3.84L-3.1 3.74L-4.54 2.16Z",
@@ -368,17 +493,26 @@
       "M-4 -1.13L-2.57 -.31L-2.81 2.42L-3.97 1.94Z M2.53 -.55L3.34 -.76L3.99 1.56L3.1 2.1Z",
       white,
     );
+    // Only the circular bezel follows the selection wheel, not the strap.
+    if (watch) {
+      const scale = 1.2 - 0.13 * impact;
+      part(0, 0, watch.turn || 0, scale, scale);
+    }
     dot(0.05, 0.06, 3.86, 3.96, blue, K, 1.16);
     dot(0.17, 0.22, 3.13, 3.2, K);
     area(
       "M-2.06 -1.83Q.19 -3.13 2.29 -1.75L.74 .18L2.39 2.21Q.17 3.26 -2.06 2.19L-.53 .18Z",
-      lime,
+      red ? "#ff2e41" : lime,
     );
     line("M-1.23 -1.62L.46 -1.81", white, 0.44);
     for (let i = 0; i < 4; i++) {
       const a = (i * PI) / 2 + 0.33;
       dot(cos(a) * 3.6, sin(a) * 3.6, 0.6, 0.6, K);
-      dot(cos(a) * 3.6, sin(a) * 3.6, 0.33, 0.33, jade);
+      dot(cos(a) * 3.6, sin(a) * 3.6, 0.33, 0.33, red ? "#ff6261" : jade);
+    }
+    if (watch) {
+      line("M-1.39 -3.46L-.91 -4.19L-.46 -3.59", red ? "#ff4944" : lime, 0.58);
+      end();
     }
     if (activate && p > 0.46) {
       c.globalAlpha *= 0.52 + 0.3 * abs(sin(t * 21));
@@ -450,24 +584,36 @@
   function arm(sx, sy, ex, ey, wx, wy, near, handR, open, device) {
     const direction = atan2(wy - ey, wx - ex);
     bone(sx, sy, ex, ey);
-    path("M-2.51 4L2.76 4L2.14 12.31L.16 13.57L-2.27 12.33Z", skin, K, 1.38);
+    path(
+      watch && near
+        ? "M-2.51 4L2.76 4L2.14 11.68L.16 12.56L-2.27 11.75Z"
+        : "M-2.51 4L2.76 4L2.14 12.31L.16 13.57L-2.27 12.33Z",
+      skin,
+      K,
+      1.38,
+    );
     area(
       "M-1.93 6L1.59 6L.31 8.21L-1.08 10.47L-1.22 12.48L-1.94 12.06Z",
       peach,
     );
     path(
       "M-4.09 .47Q-3.2 -4.81 2.02 -3.08L4.02 .31L3.94 7.93L.02 7.54L-3.94 8.07Z",
-      white,
+      coat,
       K,
       1.44,
     );
     area(
       "M-3.54 .46L-2.26 -.74L-1.88 3.92L2.89 1.21L1.21 5.91L-3.48 5.91Z",
-      blue,
+      shade,
     );
     area("M-4.12 5.22L1.18 5.12L4.09 5.53L4.19 8.21L-.1 7.98L-4.07 8.47Z", K);
-    line("M-3.17 6.17L-.86 6.14", grey, 0.45);
+    if (look) {
+      line("M-3.7 6.5L3.8 6.5", trim, 1.13);
+      if (look === 1 || look === 4) line("M-3.6 1L3.45 1", white, 1.7);
+      if (look === 3 || look === 5) area("M-2 -1L2 1L-2 4L-.5 1Z", trim);
+    } else line("M-3.17 6.17L-.86 6.14", grey, 0.45);
     end();
+    if (watch && near) return;
     bone(ex, ey, wx, wy);
     path(
       "M-2.45 -.03Q0 -3.14 2.57 -.14L2.75 4.13L1.85 11.99L-2.02 12.51L-2.98 3.18Z",
@@ -482,17 +628,112 @@
     line("M.86 .06L1.87 2.02L1.52 5.14", light, 0.86);
     end();
     if (device) gadget(wx + 1.4, wy - 1.69, handR - 0.19);
-    fist(wx, wy, handR, open);
-    if (near) dial(mix(ex, wx, 0.737), mix(ey, wy, 0.737), direction);
+    if (watch && !near) {
+      part(wx, wy + 0.86, 0, 0.87, 0.91);
+      fist(0, 0, handR);
+      end();
+    } else fist(wx, wy, handR, open);
+    if (!near) dial(mix(ex, wx, 0.737), mix(ey, wy, 0.737), direction);
+  }
+  // Right forearm and hand share a contour. Anchor the fingers to the rim,
+  // unfold them on the backswing and flatten the palm as it lands.
+  function watchHand(ex, ey, wx, wy, angle, release) {
+    part(wx, wy, angle, -1, 1);
+    const co = cos(angle),
+      si = sin(angle);
+    const x = -((ex - wx) * co + (ey - wy) * si),
+      y = (ey - wy) * co - (ex - wx) * si;
+    const length = max(1, hypot(x, y)),
+      nx = y / length,
+      ny = -x / length;
+    const d = release;
+    const skinPath = new Path2D();
+    skinPath.moveTo(x - 2.15 * nx, y - 2.15 * ny);
+    skinPath.quadraticCurveTo(
+      x + (3.1 * x) / length,
+      y + (3.1 * y) / length,
+      x + 2.38 * nx,
+      y + 2.38 * ny,
+    );
+    skinPath.lineTo(x * 0.71 + 2.87 * nx, y * 0.71 + 2.87 * ny);
+    skinPath.quadraticCurveTo(
+      x * 0.29 + 2.19 * nx,
+      y * 0.29 + 2.19 * ny,
+      0.86,
+      -1.72,
+    );
+    skinPath.lineTo(-2.56, -2.88);
+    skinPath.lineTo(-5.83, -3.01);
+    // Projected middle finger behind the index.
+    skinPath.lineTo(-8.5 - d * 0.85, -2.31);
+    skinPath.lineTo(-9.57 - d * 0.94, -1.36);
+    skinPath.lineTo(-9.47 - d * 1.18, -0.93 - d * 0.09);
+    skinPath.lineTo(-10.5 - d * 0.98, -0.36);
+    skinPath.lineTo(-10.98 - d * 0.46, 1.03 - d * 0.14);
+    skinPath.lineTo(-10.72 - d * 0.23, 2.57 - d * 1.21);
+    skinPath.quadraticCurveTo(-10.03, 3.37 - d * 1.62, -9.11, 2.64 - d * 0.93);
+    skinPath.lineTo(-8.46, 1.42 + d * 0.44);
+    skinPath.lineTo(-6.56, 1.1 + d * 0.94);
+    skinPath.lineTo(-5.1, 1.35 + d * 0.66);
+    // Thumb wraps around the near edge. It slides under the palm at impact.
+    skinPath.lineTo(-4.18 - d * 1.05, 2.21 + d * 0.19);
+    skinPath.lineTo(-4.3 - d * 2.11, 3.97 - d * 1.31);
+    skinPath.quadraticCurveTo(
+      -3.91 - d * 2,
+      5.2 - d * 1.93,
+      -2.82 - d * 1.5,
+      4.41 - d * 1.55,
+    );
+    skinPath.lineTo(-1.4 - d * 0.43, 2.68 - d * 0.66);
+    skinPath.quadraticCurveTo(-0.85, 1.45, 0.32, 1.89);
+    skinPath.lineTo(x * 0.64 - 2.46 * nx, y * 0.64 - 2.46 * ny);
+    skinPath.closePath();
+    c.fillStyle = skin;
+    c.fill(skinPath);
+    c.save();
+    c.clip(skinPath);
+    const shadePath = new Path2D();
+    shadePath.moveTo(0, 0.47);
+    shadePath.lineTo(x * 0.82 - 0.86 * nx, y * 0.82 - 0.86 * ny);
+    shadePath.lineTo(x + 0.6 * nx, y + 0.6 * ny);
+    shadePath.lineTo(x + (3 * x) / length, y + (3 * y) / length);
+    shadePath.lineTo(x - 4 * nx, y - 4 * ny);
+    shadePath.lineTo(-3, 2.4);
+    shadePath.lineTo(-2, 0.42);
+    c.fillStyle = peach;
+    c.fill(shadePath);
+    area(
+      "M-11.5 1.37L-8.09 .17L-5.58 .37L-6.62 1.08L-2.23 .21L-2.77 1.41L-.7 .83L-.8 4.98L-10 5Z",
+      peach,
+    );
+    line(
+      "M-9.53 -.92L-7.31 -1.54L-5.14 -1.32M-5.47 1.44L-4.26 .53L-2.64 .24M-.2 1.61L.35 .41",
+      burn,
+      0.52,
+    );
+    line("M-10.77 .6L-8.38 -.19L-6.18 -.32", burn, 0.46);
+    line("M-3.86 2.38L-3.12 1.76", light, 0.65);
+    line("M-5.93 -2.15L-3.25 -2.11L-1.97 -1.78", light, 0.82);
+    c.beginPath();
+    c.moveTo(x * 0.4 + 1.29 * nx, y * 0.4 + 1.29 * ny);
+    c.lineTo(x * 0.76 + 1.63 * nx, y * 0.76 + 1.63 * ny);
+    c.strokeStyle = light;
+    c.lineWidth = 0.77;
+    c.stroke();
+    c.restore();
+    c.lineWidth = 1.15;
+    c.strokeStyle = K;
+    c.stroke(skinPath);
+    end();
   }
   function buildPose() {
-    const phase = t * 13.9,
-      sw = sin(phase),
-      step = cos(phase);
+    const sw = sin(phase),
+      step = cos(phase),
+      drive = 1 - 0.43 * run - 0.31 * air;
     let x =
         -1.18 +
-        punch * 4 -
-        brace * 2.74 +
+        punch * 4 * drive -
+        brace * 2.74 * drive +
         run * 0.87 +
         grab * 1.9 -
         recoil * 2.33,
@@ -500,9 +741,11 @@
         -23.9 +
         breath * 0.44 +
         run * (1.32 + sin(phase * 2 + 0.44) * 1.18) +
-        brace * 3.16 +
-        punch * 1.28 +
+        brace * 3.16 * drive +
+        punch * 1.28 * drive +
         grab * 7.32 +
+        landing * 4.7 -
+        apex * 0.92 +
         recoil * 2.6 +
         defeat * 14.37,
       lean =
@@ -511,18 +754,52 @@
         run * 0.34 +
         up * 0.23 -
         down * 0.21 +
-        punch * 0.26 -
-        brace * 0.18 +
-        grab * 0.69 -
+        punch * 0.26 * drive -
+        brace * 0.18 * drive +
+        grab * 0.69 +
+        landing * 0.17 -
+        0.065 * apex -
         recoil * 0.42 -
         win * 0.15 -
         activate * 0.12 -
         fire * 0.18;
+    const slam = watch?.stage === "slam",
+      q = watch?.progress || 0;
+    const raised = slam ? ease(0.02, 0.36, q) * (1 - ease(0.42, 0.65, q)) : 0;
+    const drop = slam ? ease(0.45, 0.65, q) * (1 - ease(0.68, 0.87, q)) : 0;
+    const release = slam ? ease(0.045, 0.29, q) : 0;
+    if (watch) {
+      lean = lean * 0.56 + 0.095 - 0.11 * raised + 0.09 * impact;
+      y += impact * 1.52 - raised * 0.86;
+    }
     lean = mix(lean, -1.56, defeat);
+    // Roll from the feet onto a rounded back. The tucked chin follows the
+    // knees, while the inside arm shields the head and displays the watch.
+    lean = mix(lean, 0.86, tuck);
+    x = mix(x, -9.48, tuck);
+    y = mix(y, -17.15, tuck);
     const ca = cos(lean),
       sa = sin(lean);
-    // All joint targets are in stage coordinates, including the contact point
-    // where the far palm strikes the watch during a transformation.
+    // Turn the chest to present the left forearm across the body. The
+    // nearer right elbow leads a short palm-down strike toward the dial.
+    const dialX = x + 11.92 + 11.4 * sa,
+      dialY = y - 6.68 + 0.68 * impact;
+    const turn = watch
+      ? 0.24 * sin((watch.turn || 0) + 0.11 * sin(q * 6)) * (1 - release)
+      : 0;
+    const palmAngle = turn - 0.145 * raised + 0.04 * drop;
+    const swing = 4 * raised * (1 - raised);
+    const wristX =
+      dialX - 6.23 * cos(turn) + 5.9 * sin(turn) + 5.7 * raised + 0.8 * swing;
+    const wristY =
+      dialY -
+      6.23 * sin(turn) -
+      5.9 * cos(turn) -
+      5.92 * raised +
+      2.9 * drop +
+      0.77 * impact;
+    const elbowX = dialX - 17.2 + 8.5 * raised - swing * 0.68;
+    const elbowY = dialY + 1.17 - 4.83 * raised - 2.24 * drop;
     function pose(near) {
       const side = near ? -1 : 1,
         stride = side * step;
@@ -537,31 +814,61 @@
         device = false;
       if (run) {
         const upper = -0.21 - 1.15 * stride;
-        r = 0.5 + 1.29 * stride + 0.57 * max(0, stride) ** 2 + 0.09 * sw;
-        ex = sx + 11.8 * sin(upper);
-        ey = sy + 11.8 * cos(upper);
-        wx = ex + 11.6 * cos(r);
-        wy = ey + 11.6 * sin(r);
-        open = stride > 0.68;
+        const angle =
+          0.5 + 1.29 * stride + 0.57 * max(0, stride) ** 2 + 0.09 * sw;
+        const elbowX = sx + 11.8 * sin(upper),
+          elbowY = sy + 11.8 * cos(upper);
+        r = mix(r, angle, run);
+        ex = mix(ex, elbowX, run);
+        ey = mix(ey, elbowY, run);
+        wx = mix(wx, elbowX + 11.6 * cos(angle), run);
+        wy = mix(wy, elbowY + 11.6 * sin(angle), run);
+        open = stride * run > 0.68;
       } else if (air) {
         ex = sx + side * (9 + down * 1.13);
         ey = sy + 4 + up * (near ? 3 : 0) - down * 4;
         wx = ex + side * (near ? 7 : 6);
         wy = ey + (near ? 5 : -6) - down * 6;
         r = near ? 2.44 + 0.52 * down : -0.49 - 0.27 * down;
-        open = down > 0.48;
-      } else if (state === "attack") {
+        ex += side * apex * 1.52;
+        ey -= apex * (near ? 2.6 : 4.8);
+        wx += side * apex * 0.9;
+        wy -= apex * (near ? 5.5 : 8.2);
+        r += apex * (near ? 0.24 : -0.48);
+        open = down > 0.42 || apex > 0.35;
+      }
+      if (landing > 0) {
+        ex = mix(ex, sx + side * 8.7, landing);
+        ey = mix(ey, sy + 7.9, landing);
+        wx = mix(wx, sx + side * 16.5, landing);
+        wy = mix(wy, sy + 16, landing);
+        r = mix(r, near ? 2.2 : 0.72, landing);
+        if (landing > 0.42) open = true;
+      }
+      // Overlay the strike on the current stride. The hand stays in front
+      // of the torso through contact, then rejoins its advancing swing.
+      if (state === "attack") {
+        const blend = locomotion
+          ? ease(0, 0.15, p) * (1 - ease(0.57, 0.96, p))
+          : 1;
         if (near) {
-          ex = mix(ex - 4.82 * brace, sx + 13.23, punch);
-          ey = mix(ey + 2 * brace, sy + 0.21, punch);
-          wx = mix(wx - 12 * brace, sx + 25.25, punch);
-          wy = mix(wy - 3 * brace, sy + 1.13, punch);
-          r = -0.37 * brace - 0.05 * punch;
+          ex = mix(ex, mix(sx - 6.28 - 4.82 * brace, sx + 13.23, punch), blend);
+          ey = mix(ey, mix(sy + 9.42 + 2 * brace, sy + 0.21, punch), blend);
+          wx = mix(wx, mix(sx + 4.28 - 12 * brace, sx + 25.25, punch), blend);
+          wy = mix(
+            wy,
+            mix(sy + 11.52 + breath * 0.45 - 3 * brace, sy + 1.13, punch),
+            blend,
+          );
+          r = mix(r, -0.37 * brace - 0.05 * punch, blend);
         } else {
-          ex += 4.26 * brace - 5.22 * punch;
-          wx += 6.29 * brace - 8.38 * punch;
-          wy += 6 * punch;
+          ex = mix(ex, sx + 4.01 + 4.26 * brace - 5.22 * punch, blend);
+          ey = mix(ey, sy + 10.06, blend);
+          wx = mix(wx, sx + 9.67 + 6.29 * brace - 8.38 * punch, blend);
+          wy = mix(wy, sy + 2.63 + breath * 0.45 + 6 * punch, blend);
+          r = mix(r, -0.67, blend);
         }
+        if (blend > 0.14) open = false;
       } else if (activate) {
         const ready = ease(0, 0.29, p);
         if (near) {
@@ -607,42 +914,144 @@
         r = mix(r + side * 0.4 * recoil, -2.94, defeat);
         open = true;
       }
+      if (watch) {
+        if (near) {
+          ex = elbowX;
+          ey = elbowY;
+          wx = wristX;
+          wy = wristY;
+        } else {
+          ex = dialX + 8.55;
+          ey = dialY + 3.02;
+          wx = dialX - 3.05;
+          wy = dialY - 1.08;
+          r = 2.74;
+        }
+        open = false;
+      }
+      if (tuck) {
+        ex = mix(ex, near ? 2.28 : 13.7, tuck);
+        ey = mix(ey, near ? -17.4 : -15.5, tuck);
+        wx = mix(wx, near ? 13.15 : 17.9, tuck);
+        wy = mix(wy, near ? -24.8 : -26.7, tuck);
+        r = mix(r, near ? -0.58 : -1.6, tuck);
+        if (tuck > 0.22) open = false;
+      }
       arm(sx, sy, ex, ey, wx, wy, near, r, open, device);
     }
     leg(x + 3.26, y + 1, false);
     leg(x - 3.21, y + 1, true);
-    if (!activate) pose(false);
+    if (!activate && !watch) pose(false);
     part(x, y, lean);
     torso();
     part(
       0.42,
       -19.33 + breath * 0.07,
       -lean * 0.64 * (1 - defeat) +
+        tuck * 1.47 +
         0.29 * activate * ease(0.08, 0.42, p) +
         0.12 * grab -
         0.14 * win -
         0.21 * recoil +
-        0.09 * punch,
+        0.09 * punch +
+        (watch ? 0.36 - 0.31 * raised + 0.06 * impact : 0),
     );
     face();
     end();
     end();
+    if (watch) pose(false);
     pose(true);
     if (activate) pose(false);
+    if (watch) {
+      watchHand(elbowX, elbowY, wristX, wristY, palmAngle, release);
+      if (impact > 0.01) {
+        part(dialX, dialY);
+        c.globalAlpha *= impact;
+        c.globalAlpha *= 0.44;
+        dot(0, 0, 4.5, 4.5, watch.red ? "#ff8e72" : "#ecffab");
+        c.globalAlpha /= 0.44;
+        line(
+          "M-5.5 -3L-9.1 -6M-6.4 .6L-10.8 1.7M1.5 5.5L2 9M4 4L8.5 6.7M5 -4L8 -7.5",
+          watch.red ? "#ff5b59" : "#ceff53",
+          1.2,
+        );
+        end();
+      }
+    }
   }
-  window.paintBen = function (ctx, seconds, animation = "idle", progress = 0) {
+  // Outer contact points of the tucked pose, in rig coordinates. Use the
+  // projected sole, shoulder, crown or back as the pivot instead of rotating
+  // about a fixed radius, which would leave the runner above the floor.
+  const contacts = [
+    [-9, -2],
+    [4, -0.1],
+    [11, -5],
+    [14, -15],
+    [21, -22],
+    [25.4, -24],
+    [24, -33],
+    [21, -36.5],
+    [16, -37.7],
+    [7, -36.4],
+    [-1, -35],
+    [-9, -29],
+    [-14, -23],
+    [-17, -18],
+    [-16, -12],
+  ];
+  function rollHeight(a) {
+    let h = 0;
+    const u = sin(a),
+      v = cos(a);
+    for (const [x, y] of contacts) h = max(h, (x - 3.8) * u + (y + 20) * v);
+    if (look === 2) h = max(h, (26 - 3.8) * u + (-31 + 20) * v + 3.5);
+    return h + 0.55;
+  }
+  window.paintBen = function (
+    ctx,
+    seconds,
+    animation = "idle",
+    progress = 0,
+    outfit = window.Omnitrix?.skin || 0,
+    motion = null,
+  ) {
+    look = kit[outfit] ? outfit : 0;
+    [coat, shade, khaki, moss, pine, gold, trim] = kit[look];
     c = ctx;
     t = seconds;
     state = animation;
     p = max(0, min(1, progress || 0));
-    run = +(state === "move");
-    air = +(state === "jump" || state === "fall");
+    locomotion =
+      !!motion && ["idle", "move", "jump", "fall", "attack"].includes(state);
+    const gait = locomotion ? motion.state : state,
+      airProgress =
+        locomotion && Number.isFinite(motion.airQ) ? motion.airQ : p;
+    phase =
+      locomotion && Number.isFinite(motion.phase) ? motion.phase : t * 13.9;
+    const roll =
+      locomotion && Number.isFinite(motion.roll)
+        ? min(1, max(0, motion.roll))
+        : 0;
+    tuck = ease(0, 0.205, roll) * (1 - ease(0.78, 1, roll));
+    watch = locomotion && !tuck ? motion.watch : null;
+    impact =
+      watch?.stage === "slam"
+        ? ease(0.615, 0.65, watch.progress) *
+          (1 - ease(0.65, 0.84, watch.progress))
+        : 0;
+    air = +(gait === "jump" || gait === "fall");
+    apex = locomotion && air ? min(1, max(0, motion.apex || 0)) : 0;
+    landing = locomotion && !air ? min(1, max(0, motion.landing || 0)) : 0;
+    run =
+      locomotion && !air && Number.isFinite(motion.speed)
+        ? max(0, min(1, motion.speed))
+        : +(gait === "move");
     // Both aerial phases converge on the same pose at the apex.
     down =
-      state === "jump"
-        ? 0.47 * ease(0.12, 1, p)
-        : state === "fall"
-          ? 0.47 + 0.53 * ease(0, 0.83, p)
+      gait === "jump"
+        ? 0.47 * ease(0.12, 1, airProgress)
+        : gait === "fall"
+          ? 0.47 + 0.53 * ease(0, 0.83, airProgress)
           : 0;
     up = air - down;
     punch =
@@ -661,6 +1070,17 @@
     c.lineCap = "round";
     c.lineJoin = "round";
     c.scale(0.958, 0.958);
+    if (tuck) {
+      const turn = min(1, max(0, (roll - 0.07) / 0.86));
+      const angle =
+        (turn - sin(2 * PI * turn) * 0.082) *
+        2 *
+        PI *
+        (motion.reverseRoll ? -1 : 1);
+      c.translate(3.8, -mix(20, rollHeight(angle), tuck));
+      c.rotate(angle);
+      c.translate(-3.8, 20);
+    }
     buildPose();
     c.restore();
     c = null;

@@ -1,11 +1,12 @@
 const { app, BrowserWindow, ipcMain, Menu, protocol, session, dialog, screen } = require('electron')
 const fs = require('node:fs')
 const path = require('node:path')
-const title = 'Ben 10 — Savage Pursuit HD 4.0 Experimental'
+const title = 'Ben 10 — Savage Pursuit HD 5.2 Experimental'
 const entry = 'game://local/index.html'
 
 app.setPath('userData', path.join(app.getPath('appData'), 'Ben10-SavagePursuit-Remaster'))
 app.setAppUserModelId('Ben10.SavagePursuit.Remaster')
+app.commandLine.appendSwitch('lang', 'en-US')
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
 app.commandLine.appendSwitch('disable-background-networking')
 app.commandLine.appendSwitch('disable-component-update')
@@ -119,7 +120,7 @@ if (!app.requestSingleInstanceLock()) {
   })
   app.on('window-all-closed', () => app.quit())
   app.whenReady().then(start).catch(error => {
-    dialog.showErrorBox(title, 'Não foi possível abrir o jogo.\n' + error.message)
+    dialog.showErrorBox(title, 'The game could not start.\n' + error.message)
     app.exit(1)
   })
 }

@@ -1,93 +1,166 @@
-# Ben 10 · Savage Pursuit HD 4.0
+# Ben 10 · Savage Pursuit HD 5.2
 
-> **Versão experimental para testes** · Windows 10 e 11 de 64 bits  
-> Este projeto de fã pode apresentar falhas de animação, colisão, desempenho ou salvamento. Se você já joga a V2 ou a V3, faça uma cópia do seu progresso antes de testar.
+**[Windows EXE](https://github.com/xboxseriesx124-byte/ben10-savage-pursuit-hd/releases/download/v5.2.0-experimental.1/Ben10-HD-v5.2-Experimental.exe)** · **[Android APK](https://github.com/xboxseriesx124-byte/ben10-savage-pursuit-hd/releases/download/v5.2.0-experimental.1/Ben10-HD-v5.2-Experimental.apk)** · [Release notes](docs/notes-v5.2.md) · [Report a bug](https://github.com/xboxseriesx124-byte/ben10-savage-pursuit-hd/issues/new?template=bug-report.md)
 
-**[Baixar o EXE experimental](https://github.com/xboxseriesx124-byte/ben10-savage-pursuit-hd/releases/download/v4.0.0-experimental.1/Ben10-HD-v4-Experimental.exe)** · [Notas da versão](https://github.com/xboxseriesx124-byte/ben10-savage-pursuit-hd/releases/tag/v4.0.0-experimental.1) · [Relatar uma falha](https://github.com/xboxseriesx124-byte/ben10-savage-pursuit-hd/issues/new?template=falha.md)
+Play a six-stage campaign and six **Operation Mutant** missions as Ben and 12 aliens. This unofficial fan project runs offline. **V5.2 is an experimental release for Windows and Android** with English menus and instructions. You may encounter animation, collision, performance or save issues.
 
-![Vale Selvagem, Mega-Hamster, Ruínas Inundadas e Morcego Mutante na V4](docs/campanha-v4.jpg)
+![Touch controls in the campaign and Operation Mutant](docs/android-v5.jpg)
 
-## O que mudou na V4
+## Play on Windows
 
-- **Cenários e plataformas.** O Vale Selvagem, as Ruínas Inundadas e as arenas ganharam arte vetorial, fundos em camadas e plataformas com o traço de Ben e dos 12 aliens. Os elevadores carregam o personagem e as plataformas frágeis começam a ceder quando ele pousa.
-- **Movimentação.** A campanha e a Operação Mutante agora usam o mesmo código para correr, pular, voar, mirar e atacar. A altura dos saltos foi ajustada aos desníveis dos mapas antigos. Você pode atacar enquanto corre, recua ou salta e trocar de forma no ar.
-- **Mira automática.** A marca verde identifica o alvo de Chama, Diamante, Massa Cinzenta, Insectoide e Ultra T. A mira prioriza quem está à frente e acompanha a altura dos inimigos. Na campanha, se você recuar atirando e ficar sem alvo à frente, o personagem pode virar para disparar para trás.
-- **Pisada.** Caia sobre um inimigo comum para causar dano e quicar. Segure o botão de pulo para ganhar mais altura. Evite cair nas minas ou nos chefes.
-- **Chefes em três etapas.** O Mega-Hamster alterna investidas, ácido e ninhadas. O Morcego Mutante combina disparos em leque, voos rasantes e mergulhos. Observe as linhas de perigo, desvie e aproveite o aviso **ATAQUE!** para contra-atacar.
+Run `Ben10-HD-v5.2-Experimental.exe` on **64-bit Windows 10 or 11**. The game is portable. Windows may display an unknown publisher warning because the EXE is unsigned.
 
-O jogo inclui as seis etapas da campanha e as três missões da **Operação Mutante**. Há três amostras de DNA para coletar na Costa de Âmbar, mais três no Bosque de Esporos e outras três no Núcleo do Laboratório.
+If you played an earlier Windows build, close the game and back up `%APPDATA%\Ben10-SavagePursuit-Remaster` before updating. These builds share a save folder.
 
-## Como testar
+Choose **Play** for the campaign or **Operation Mutant** for the mission map. Press **F11** to toggle full screen or **M** to mute the game.
 
-1. Baixe e abra `Ben10-HD-v4-Experimental.exe`. O jogo é portátil e funciona offline. O EXE não tem assinatura digital e o Windows pode exibir um alerta de editor desconhecido.
-2. Em **Opções → Gráficos**, escolha **Remasterizados** para ver a arte nova. A opção **Clássicos** está disponível para a campanha original.
-3. Selecione **Jogar** ou **Continuar**. Pressione **Z** ou **Tab** para escolher uma das 12 transformações. A troca fica bloqueada durante algumas sequências da história.
+## Install on Android
 
-O jogo usa a mesma pasta da V2 e da V3 em `%APPDATA%\Ben10-SavagePursuit-Remaster`. Para fazer uma cópia, feche o jogo e copie essa pasta inteira para outro local.
+1. Use **Android 8.0 or later** with an up-to-date Android System WebView. On some devices, Chrome provides WebView.
+2. Open `Ben10-HD-v5.2-Experimental.apk` on your device. Android may warn you about installing an app from outside the store. If needed, allow your file manager to install this APK and revoke that permission afterward.
+3. Hold the device in landscape. Choose **Play** for the campaign or **Operation Mutant** for the extra missions.
 
-Para conferir a integridade do download, compare o resultado deste comando do PowerShell com [SHA256SUMS.txt](SHA256SUMS.txt).
+**Keep your save.** If you have a previous Android build signed with the same test key, install the update over it. Uninstalling the game or clearing app data deletes local progress. Windows and Android have separate saves.
+
+## Verify your download
+
+Compare the SHA-256 value for your file with its entry in [SHA256SUMS.txt](https://github.com/xboxseriesx124-byte/ben10-savage-pursuit-hd/releases/download/v5.2.0-experimental.1/SHA256SUMS.txt). Run the matching command from the download folder.
+
+**Windows EXE in PowerShell**
 
 ```powershell
-Get-FileHash .\Ben10-HD-v4-Experimental.exe -Algorithm SHA256
+Get-FileHash .\Ben10-HD-v5.2-Experimental.exe -Algorithm SHA256
 ```
 
-## Controles
+**Android APK on Linux**
 
-| Ação | Teclado |
-| --- | --- |
-| Andar | A / D ou ← / → |
-| Pular | W, K ou ↑ |
-| Voar com Insectoide ou planar com Fantasmático | Segurar o botão de pulo |
-| Atacar | J ou Espaço. Segure para repetir |
-| Abrir o Omnitrix | Z ou Tab |
-| Voltar ao Ben | 0 |
-| Pausa · Som · Tela cheia | Esc · M · F11 |
+```sh
+sha256sum Ben10-HD-v5.2-Experimental.apk
+```
 
-| Tecla | Alien | Tecla | Alien | Tecla | Alien |
+## Use the Omnitrix
+
+Tap the watch or press **Z** to open the dial. **The action keeps going.** The dial temporarily replaces the score in the top row. Keep holding a direction and use a second finger to turn or activate it. Swipe across the dial, use its arrows or press **Q/E** to cycle through the silhouettes. To transform, tap the center or press **Z** or **Enter**. Press **Esc** to cancel.
+
+![Ben turns the Omnitrix and presses the dial while standing, running and jumping](docs/omnitrix.jpg)
+
+The watch turns red while it recharges. Confirm a new form during this time to queue the transformation. A sound tells you when the watch is ready again.
+
+Need time to choose? Tap **LIST** or press **Tab** to pause the action and see Ben and all 12 aliens at once. Some story sequences temporarily lock transformations.
+
+With the dial closed, you can switch directly using the number row or numeric keypad and the letter shortcuts below. Press **0** to return to Ben.
+
+| Key | Alien | Key | Alien | Key | Alien |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Chama | 5 | Diamante | 9 | Insectoide |
-| 2 | Bala de Canhão | 6 | XLR8 | Q | Aquático |
-| 3 | Besta | 7 | Quatro Braços | E | Ultra T |
-| 4 | Cipó Selvagem | 8 | Massa Cinzenta | R | Fantasmático |
+| 1 | Heatblast | 5 | Diamondhead | 9 | Stinkfly |
+| 2 | Cannonbolt | 6 | XLR8 | Q | Ripjaws |
+| 3 | Wildmutt | 7 | Four Arms | E | Upgrade |
+| 4 | Wildvine | 8 | Grey Matter | R | Ghostfreak |
 
-Com um controle no padrão Xbox, use o direcional ou analógico para se mover, A para pular, X para atacar, Y para acessar o Omnitrix e Start para pausar.
+## Move and fight
 
-## Executar pelo código
+| Action | Touch | Keyboard |
+| --- | --- | --- |
+| Move | Hold a direction. Slide between the arrows to reverse. | A/D or ←/→ |
+| Attack | Hold Attack to repeat. Slide up while holding to jump and keep firing. | J or Space |
+| Jump | Tap Jump. Hold to fly as Stinkfly or glide as Ghostfreak. | W, K or ↑ |
+| Roll or dodge | Tap Roll as Ben on the ground. In the air or as an alien, tap Dodge. | L or Shift |
+| Pause | Tap the top-right pause button or use Android Back. | Esc |
+| Quick swap | Tap the swap button with Master Control enabled. | C |
 
-Na raiz do projeto, inicie o servidor local e abra [127.0.0.1:8765](http://127.0.0.1:8765/).
+On a compatible Xbox-style controller, use the D-pad or left stick to move, **A** to jump, **X** to attack, **RB** to dodge, **Y** to open or confirm the Omnitrix, **LT/RT** to cycle forms, **LB** to open the list and **Start** to pause.
+
+- **Stomp** a regular enemy by landing on its head. Hold Jump to bounce higher. Avoid landing on bosses and mines.
+- **Dodge** in the direction you want to move. The orange ring shows the cooldown. After an air dodge, land before trying another.
+- **Aim** with the green target marker. Ranged attacks lead moving enemies and keep tracking while you back away. In close combat, Ben and the aliens can turn to strike a nearby enemy behind them.
+- **Counterattack** when a boss pauses. Wait for the attack line to lock, move out of its path and look for **ATTACK!** during recovery.
+
+In **Options**, adjust music and sound effects separately. Touch devices also offer three button sizes. Enable **Auto-fire** to let Heatblast, Diamondhead, Grey Matter, Stinkfly and Upgrade shoot when they have a target in range. This setting starts off. If the game slows down, try disabling visual effects or using classic campaign graphics.
+
+## Ben’s Outfits and Master Control
+
+Open **Ben’s Outfits** from the main menu or the campaign pause screen. Choose Classic, Pilot, Polar, Shadow, Patrol or Solar. The game remembers your choice in both modes. Outfits change Ben’s appearance during play and leave his abilities and the title artwork unchanged.
+
+**Unlock Master Control** by finishing the campaign or banking **9 DNA samples** in Operation Mutant. A mission saves your best result after a win, up to three samples. Improving a score from one to three adds two samples to your total. All 12 aliens are available from the start.
+
+Enable Master Control in the full Omnitrix list or on the outfits screen. You can then swap between your last two forms, jump again in midair and dodge every 0.39 seconds instead of 0.78. Use the same switch to disable it.
+
+## Operation Mutant
+
+Choose **Origin** or **Rupture** on the mission map. Each sector has three missions, with 18 DNA samples across both sectors.
+
+| Sector | Mission | Boss | What to watch for |
+| --- | --- | --- | --- |
+| Origin | Amber Coast | Carapace | Jump over shockwaves when the boss closes in. |
+| Origin | Spore Woods | Mist Queen | Move out of the dive path, then slip between shots. |
+| Origin | Lab Core | Steel Titan | Keep room to jump when the boss lands. |
+| Rupture | Crimson Caldera | Basalt | Watch for scorpion darts and jump over the boss’s shockwaves. |
+| Rupture | Glass Fjord | Frostwing | Dodge the marked dive and look for gaps in the barrage. |
+| Rupture | Electric City | Dynamo | Change direction after the aim locks and jump over the waves that follow a charge. |
+
+## Releases
+
+| Platform | Download | Notes |
+| --- | --- | --- |
+| Windows 10/11, 64-bit | [V5.2 portable EXE](https://github.com/xboxseriesx124-byte/ben10-savage-pursuit-hd/releases/download/v5.2.0-experimental.1/Ben10-HD-v5.2-Experimental.exe) | [V5.2](docs/notes-v5.2.md) |
+| Android 8.0+ | [V5.2 APK](https://github.com/xboxseriesx124-byte/ben10-savage-pursuit-hd/releases/download/v5.2.0-experimental.1/Ben10-HD-v5.2-Experimental.apk) | [V5.2](docs/notes-v5.2.md) |
+| Windows 10/11, 64-bit | [V4 portable EXE](https://github.com/xboxseriesx124-byte/ben10-savage-pursuit-hd/releases/download/v4.0.0-experimental.1/Ben10-HD-v4-Experimental.exe) | [V4](docs/notes-v4.md) |
+| Windows 10/11, 64-bit | [V3 portable EXE](https://github.com/xboxseriesx124-byte/ben10-savage-pursuit-hd/releases/download/v3.0.0-experimental.1/Ben10-HD-v3-Experimental.exe) | [V3](docs/notes-v3.md) |
+
+[V5.2 release and checksums](https://github.com/xboxseriesx124-byte/ben10-savage-pursuit-hd/releases/tag/v5.2.0-experimental.1) · [Browse all releases](https://github.com/xboxseriesx124-byte/ben10-savage-pursuit-hd/releases)
+
+The V3 and V4 Windows builds have Portuguese menus.
+
+## Run from source
+
+From the repository root, start a local web server and open [the game](http://127.0.0.1:8765/).
 
 ```sh
 python3 -m http.server 8765 --bind 127.0.0.1 --directory game
 ```
 
-### Gerar o EXE
+## Build the Windows EXE
 
-O empacotamento usa Linux x86-64 com Bash, Node.js 22.12 ou superior, npm, curl, unzip, dpkg-deb, binutils, diffutils e coreutils. A primeira compilação precisa de internet para baixar as dependências. O processo verifica os arquivos empacotados e gera o EXE na raiz do projeto.
+On x86-64 Linux, install Bash, Node.js 22.12 or later, npm, curl, unzip, dpkg-deb, binutils, diffutils and coreutils. Run the build from the repository root.
 
 ```sh
 bash pack/build.sh
 ```
 
-### Testes
+The first build downloads Electron and the packaging tools. The script checks the packaged files against the source and writes the portable EXE to the project root.
 
-Os testes usam Python 3.9 ou superior, Playwright e Chromium. Para usar outro executável do Chromium, defina a variável de ambiente `CHROMIUM`.
+## Build the Android APK
+
+The Android app in `android/` serves the files in `game/` to WebView locally. The manifest requests no internet permission. The package name is `br.com.savagepursuit.hd`, with minimum API level 26 and target API level 35.
+
+On x86-64 Linux, install Bash, JDK 17 or 21 with keytool, Python 3, curl, unzip and coreutils. The first build downloads Android SDK Platform 35 and Build Tools 35.0.1 under the [Android SDK terms](https://developer.android.com/studio/terms) and verifies their SHA-256 checksums.
 
 ```sh
+bash android/build.sh
+```
+
+The script verifies alignment, the signature and every packaged game file. It stores your test key and password in `.ben10-android-signing` next to the project directory. Set `BEN10_SIGNING_DIR` to choose another private location. Keep those files out of version control. Android requires the same signing key for updates, so a build signed with your own key cannot update the published APK in place.
+
+## Run the tests
+
+Use Node.js 22 or later and Python 3.9 or later. Build the APK first. To use a specific Chromium executable, set `CHROMIUM` to its path.
+
+```sh
+node --test tests/omni.test.cjs
 python3 -m pip install playwright
 python3 -m playwright install chromium
-python3 tests/campaign.py
+python3 tests/mobile.py
+python3 tests/live.py
+python3 tests/profile.py
+python3 tests/layout.py
 python3 tests/combat.py
+python3 tests/tactics.py
+python3 tests/campaign.py
 python3 tests/mutantes.py
 ```
 
-O primeiro teste acelera deslocamentos e aplica dano programado aos chefes para verificar as transições até a vitória. O segundo verifica o seletor no ar, as 12 transformações, a pisada e a mira em movimento. O terceiro simula comandos, coleta as nove amostras de DNA e verifica as três etapas de cada chefe extra. Uma partida manual completa ainda é importante para avaliar a dificuldade.
+Touch tests load game files from the signed APK into Chromium and simulate gestures. The live controls test checks Ben’s roll, the Omnitrix dial and attacks during jumps. The campaign test advances stages and simulates boss damage. The Operation Mutant test uses simulated controls to collect all 18 DNA samples. Testing in Chromium does not measure performance on a physical Android device or in the Windows EXE.
 
-Após a compilação, `bash pack/wine-test.sh` testa o EXE no Wine com tela virtual. Requer Pillow, ImageMagick 7, X11, XTest, xwininfo, xvfb-run e xauth. As capturas ficam em `pack/vendor/`.
+## Credits
 
-## Histórico
-
-[Notas da V4](docs/notas-v4.md) · [Notas da V3](docs/notas-v3.md) · [Elenco da campanha](docs/elenco.png)
-
-## Créditos
-
-Projeto experimental de fã, sem vínculo oficial com Cartoon Network ou seus parceiros. Ben 10, Savage Pursuit, personagens, marcas e materiais originais pertencem aos respectivos titulares. O jogo utiliza Phaser, PIXI, DragonBones e Electron. As licenças das fontes estão em [game/assets/fonts](game/assets/fonts).
+This unofficial fan project is unaffiliated with Cartoon Network or its partners. Ben 10, Savage Pursuit, the characters, trademarks and original materials belong to their respective owners. The game uses Phaser, PIXI and DragonBones. See the [font licenses](game/assets/fonts).

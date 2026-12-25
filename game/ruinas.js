@@ -1,4 +1,4 @@
-// Ruínas alagadas and the crystal grotto. The two scrolling sheets are
+// Flooded ruins and the crystal grotto. The two scrolling sheets are
 // seamless: any object meeting a vertical edge is also drawn on the other side.
 window.RuinasScene=(()=>{
   "use strict"
@@ -147,6 +147,65 @@ window.RuinasScene=(()=>{
     line('M-4 -14L0 -18L4 -14L0 -9ZM0 -9V6L-6 0V-4M0 6L6 0V-5M-5 11L0 16L5 11M0 16V22',col,1.9)
     end()
   }
+  // A carved solar calendar on the first sanctuary, with a feathered
+  // lintel and a lit interior when the party returns across the lagoon.
+  function sanctuary(x,y,s,solar){
+    const dark=dusk?'#252747':'#293c4a',stone=dusk?'#6b4763':'#746151'
+    const edge=dusk?'#c36e68':'#d49654',light=dusk?'#51f8da':'#ffe890'
+    at(x,y,0,s,s)
+    if(dusk){
+      fill('M-3 -180L-24 -409H24L3 -180Z',fade(-406,-180,'#4af2ff00','#74fff472'))
+      fill('M-1 -180L-4 -396H4L1 -180Z',fade(-382,-181,'#bfffff00','#baffdcb0'))
+      aura(0,-184,51,'#45eadd70')
+    }
+    for(const side of [-1,1]){
+      at(0,0,0,side,1)
+      fill('M8 -181L23 -185L32 -194L50 -194L39 -177L23 -164L10 -164Z',stone,dark,1.7)
+      fill('M17 -180L31 -185L38 -192L46 -192L37 -179L22 -168L14 -168Z',edge)
+      line('M18 -177L32 -181L40 -190M23 -171L31 -175L36 -180',dark,1.9)
+      fill('M26 -174L33 -182L46 -178L49 -172L31 -168Z',dark)
+      for(let i=0;i<3;i++){
+        const x=30+6*i,y=-178+2*i
+        fill([x,y,x+9,y-4,x+6,y+4,x+1,y+6],edge,dark,1.3)
+      }
+      // The stair runs alternate dark masonry, eroded faces and raised gold trim.
+      for(let j=0;j<6;j++){
+        const h=-27-j*14, l=52-j*4
+        fill([l,h,l+7,h-7,l+13,h,l+7,h+4],dark)
+        line([l+2,h,l+7,h-5,l+11,h],edge,1.2)
+        if(dusk)box(l+6,h-2,2,3,light)
+      }
+      fill('M20 -107L26 -115L32 -113L33 -101L55 -94L53 -89L30 -91L28 -88L17 -91Z',stone,dark,1.2)
+      fill('M21 -108L28 -109L31 -101L46 -97L32 -98L28 -94L24 -98Z',edge)
+      fill('M24 -103L30 -101L28 -98Z',light)
+      line('M20 -89L39 -10M27 -88L50 -9',dark,2)
+      for(let i=0;i<5;i++)line([24+i*3.4,-83+i*14,27+i*3.4,-77+i*14,30+i*3.4,-82+i*14],edge,1.4)
+      end()
+    }
+    at(0,-181)
+    if(solar){
+      disc(0,0,21,21,dark);disc(0,0,18,18,edge);disc(0,0,15,15,stone)
+      for(let j=0;j<12;j++){
+        at(0,0,TAU*j/12)
+        fill('M-2.3 -14L-1.3 -18H1.3L2.3 -14Z',dark)
+        if(j%3===0)fill('M-3 -19L0 -26L3 -19Z',edge,dark,1.1)
+        end()
+      }
+      disc(0,0,10,10,dark);disc(0,0,7,7,edge)
+      fill('M0 -7L5 0L0 7L-5 0Z',light)
+    }else{
+      fill('M-17 5L-14 -10L0 -25L14 -10L17 5L0 19Z',dark,stone,1.7)
+      fill('M0 -18L10 -6L8 2L0 12L-8 2L-10 -6Z',edge)
+      fill('M0 -13L5 -3L0 7L-5 -3Z',light)
+      if(dusk)aura(0,0,21,'#58fbed9f')
+    }
+    end()
+    fill('M-12 -114V-143L-7 -150H7L12 -143V-114Z',fade(-150,-114,dark,dusk?'#1c9d9d':'#323c45',dusk?'#86fbd3':'#765a42'))
+    for(let i=-1;i<=1;i++)box(i*5-1,-140,2,26,dark)
+    for(let i=0;i<5;i++)box(-13-i*.55,-111+i*3.5,26+i*1.1,1.25,dusk?'#81e3c8':'#eba459')
+    if(dusk)aura(0,-114,22,'#74ffea78')
+    end()
+  }
   function temple(s){
     at(0,0,0,s,s)
     const plane=dusk?'#434064':'#47616b',sunlit=dusk?'#885069':'#937765',dark=dusk?'#283558':'#254653',outline=dusk?'#333552':'#34505b'
@@ -224,7 +283,10 @@ window.RuinasScene=(()=>{
       })
     }
     for(let [x,y,s] of [[16,403,.74],[213,411,1.15],[675,390,.81],[960,424,1.39]]){
-      repeat(x,y,190,()=>temple(s))
+      repeat(x,y,190,()=>{
+        temple(s)
+        if(s>1)sanctuary(0,0,s,x===213)
+      })
     }
     for(let [x,h,s,a] of [[63,163,.75,-.08],[111,108,.69,.18],[510,214,.83,.08],[565,129,.68,.21],[780,156,.95,-.25],[1126,190,.84,.09]]){
       repeat(x,level,130,()=>column(h,s,a))
@@ -250,6 +312,17 @@ window.RuinasScene=(()=>{
     }
     box(0,317,1200,108,fade(317,425,'#a4dbce00',dusk?'#f9967846':'#ffd37653'))
     box(0,level,1200,175,fade(level,555,dusk?'#b68283':'#79b6a0',sea,deep))
+    // Reflections are painted with the temple plane, never recomputed
+    // during scrolling. The wave highlights below break up the silhouette.
+    for(const [x,w] of [[213,71],[960,97]]){
+      at(x,425,0,w/74,1)
+      fill('M-81 0H81L72 8L61 9L67 17L45 17L53 25L33 24L39 28L31 37L29 70L13 71L18 78L1 88L-10 79L-30 73L-35 36L-45 34L-39 24L-61 17L-59 11L-76 8Z',fade(0,88,'#15274786','#121d3641','#13274400'))
+      for(let j=0;j<13;j++){
+        const y=5+j*4,w=32-j*1.5
+        box(-w+sin(j*4.4)*7,y,2*w,1.1,dusk?'#60f2e767':'#ffc36452')
+      }
+      end()
+    }
     for(let i=0;i<530;i++){
       const x=rand()*1200,y=425+rand()**2*163,w=span(3,34)
       repeat(x,y,40,()=>fill([-w*.5,0,w*.31,-1.2,w*.5,.3,-w*.12,span(.5,2.8)],i%4===1?'#ffda8885':i%4?'#22475355':'#9de6d84f'))
@@ -381,6 +454,52 @@ window.RuinasScene=(()=>{
     fill('M-25 2L-20 -6L-13 -8L-17 -4L-7 -3L-1 0L-13 -1ZM12 -5L24 -3L26 0L20 -1Z','#206079')
     end()
   }
+  function hangingGems(){
+    // The geode sits well above the bat's path. It is farther from the
+    // camera than the side crystals and takes a cooler, softer edge.
+    at(301,0)
+    aura(0,24,96,'#56e3fa69')
+    fill('M-136 -4L-96 7L-84 27L-56 18L-38 34L-20 24L0 40L26 21L59 28L76 11L109 20L129 -4Z','#0f2a49','#091f3e',2)
+    fill('M-110 -2L-83 13L-62 7L-47 20L-82 22L-94 7ZM24 7L53 -3L91 3L69 6L55 24L37 14Z','#1b4c69')
+    for(let side of [-1,1]){
+      at(0,0,0,side,1)
+      fill('M31 15L46 47L52 21L68 14L55 62L51 37L46 55L31 48Z','#193a5c')
+      fill('M51 37L58 25L55 54Z','#2a758a')
+      line('M72 15L66 44L69 58L72 62M74 13L89 36L95 40L102 37','#0e2949',2)
+      // A pair of small, sleeping cave bats with folded wings.
+      at(79,30,.16,.77,.77)
+      fill('M-6 0L-11 8L-10 19L-6 28L-2 23L2 24L6 28L11 17L9 6L4 0L2 -8L-1 -6L-3 -10Z','#09253f')
+      fill('M-7 3L-6 16L7 23L2 16L8 7L5 0L1 10Z','#19435f')
+      end()
+      end()
+    }
+    for(const [x,y,z,r] of [[-28,16,.54,-.26],[25,16,.66,.32],[-11,8,.75,-.12],[15,8,.56,.12]]){
+      at(x,y,r,z,z)
+      fill('M-9 -3L-12 25L-6 48L1 63L9 43L10 -3Z','#326a90','#102f55',1.8)
+      fill('M-9 26L1 50L8 17L6 43L0 59Z','#42c4de')
+      end()
+    }
+    fill('M-17 10L-10 2H10L18 14L11 57L0 77L-13 54Z','#13578d','#0d3155',2)
+    fill('M-16 11L-9 6L-6 44L-13 53Z M-5 45L11 55L0 75Z','#37c4d0')
+    fill('M-8 6L9 6L2 28L6 42L-5 45Z','#237cb0')
+    fill('M9 7L16 15L10 54L3 46L3 27Z','#4f9be0')
+    fill('M-4 45L3 24L2 44L10 54ZM-12 54L-6 47L-1 71Z','#8dedfa')
+    line('M-13 53L0 76L11 55L16 15M-5 45L3 45L10 55','#aafff4',1.2)
+    end()
+  }
+  function submergedArch(){
+    const d='#238e9a',edge='#63d5ca'
+    for(const side of [-1,1]){
+      at(300,265,0,side,1)
+      fill('M19 0L28 -8V-49L37 -59L41 -48V-32L47 -24L51 -19L65 -25L69 -39L74 -44L80 0Z',d)
+      fill('M32 -51L36 -58L39 -49L36 -33L35 -47ZM44 -22L61 -22L56 -16L50 -15L50 -8Z',edge)
+      fill('M-1 -70L19 -62L42 -60L48 -54L44 -47L20 -49L-1 -55Z',d)
+      line('M-1 -66L15 -60L35 -58M28 -44V-17',edge,1.4)
+      end()
+    }
+    fill('M300 188L311 201L300 214L289 201Z','#228596')
+    fill('M300 194L306 201L300 208L294 201Z','#a0ffe5')
+  }
   function cavern(){
     box(0,0,600,520,fade(0,355,'#0e1b44','#115170','#3094a7','#62d0c7','#88f7cf'))
     aura(289,227,191,'#77ffe1ce')
@@ -400,6 +519,7 @@ window.RuinasScene=(()=>{
       const color=x<245||x>352?'#216e85':'#5bd2c6'
       fill([x-16,271,x,271-h,x+3,255-h*.65,x+10,264-h*.55,x+17,271],color)
     }
+    submergedArch()
     box(0,186,600,93,fade(186,279,'#a5ffe900','#a5ffeb56','#77e6dc82'))
     aura(299,239,93,'#c4ffc7bb')
     for(let i=0;i<14;i++){
@@ -470,7 +590,7 @@ window.RuinasScene=(()=>{
     forest=dusk?'#192c45':'#0e3a40'
     c.save();c.lineCap='round';c.lineJoin='round'
     if(mode===5){
-      if(layer===0)cavern()
+      if(layer===0){cavern();hangingGems()}
       if(layer===1){wall(1);wall(-1)}
       if(layer===2){rim(1);rim(-1)}
     }else{
@@ -489,7 +609,12 @@ window.RuinasScene=(()=>{
     c=ctx;c.save()
     const arena=mode===5
     if(arena){
-      for(const [x,y,k] of [[65,206,0],[532,213,2],[120,231,1],[465,256,2],[508,254,3],[95,42,4],[163,53,1],[33,265,8]]){
+      for(let i=0;i<3;i++){
+        const u=((t*.68+i*.31)%1),x=[221,301,381][i],y=i===1?76:60
+        c.globalAlpha=.53*(1-u)
+        box(x,y+u*u*184,1,1+u*6,'#adf5ff')
+      }
+      for(const [x,y,k] of [[311,55,3.8],[65,206,0],[532,213,2],[120,231,1],[465,256,2],[508,254,3],[95,42,4],[163,53,1],[33,265,8]]){
         const power=Math.max(0,sin(t*1.95+k*1.27))**7
         if(power>.06){c.globalAlpha=power*.8;glint(x,y,2+power*6)}
       }
@@ -514,6 +639,13 @@ window.RuinasScene=(()=>{
           const a=(t*5+j*1.6)%TAU
           disc(x+(17*j)%w,top-1-Math.max(0,sin(a))*(2+j),1+sin(a),1.4,'#d6f7ee')
         }
+      }
+      if(mode===6)for(const [ox,oy,z] of [[213,411,1.15],[960,424,1.39]]){
+        const x=(ox-offset+1230)%1200-30,y=oy-z*181-cam[1][1]
+        if(x<0||x>600||y<0||y>400)continue
+        const pulse=.5+.5*cos(t*2.3)
+        c.globalAlpha=.24+pulse*.48
+        glint(x,y,6+5*pulse)
       }
       // Distant silhouettes pass across the sunset in a loose flock.
       for(let j=0;j<5;j++){

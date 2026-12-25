@@ -1,0 +1,642 @@
+/* The outer areas of wide phones carry the controls. The campaign keeps
+   its 3:2 aspect ratio and the extra missions keep their 16:9 camera. */
+.touch {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+.touch body {
+  overscroll-behavior: none;
+}
+.touch #game_container,
+.touch #frontier,
+.touch #view,
+.touch #pad,
+.touch #pad * {
+  touch-action: none;
+}
+.touch body::before {
+  background:
+    radial-gradient(ellipse at 50% 125%, #7eee5d25, transparent 77%),
+    repeating-linear-gradient(
+      120deg,
+      #95ffb304 0 9px,
+      #0004 10px 12px,
+      transparent 13px 21px
+    ),
+    linear-gradient(#071e1b, #0c3028 70%, #041916);
+}
+.apk [data-go="full"] {
+  display: none !important;
+}
+.touch #view #route {
+  left: 50%;
+  transform: translateX(-50%);
+  height: 21em;
+}
+.touch #view #notice {
+  bottom: 9%;
+  font-size: 1.04em;
+  width: max-content;
+  max-width: 64%;
+  text-align: center;
+}
+.touch #view #points button {
+  width: max(39px, calc(39 * var(--px)));
+  height: max(39px, calc(39 * var(--px)));
+}
+.touch #view #points button svg {
+  width: 1.2em;
+  height: 1.2em;
+}
+.touch #view #points {
+  align-items: flex-start;
+}
+.touch #view #boss {
+  width: 49%;
+  left: 25.5%;
+}
+.touch #view #banner {
+  white-space: nowrap;
+}
+.touch #homeBox {
+  left: max(5.4vw, 26px);
+  top: 50%;
+}
+.touch #main {
+  gap: 0.34em;
+  font-size: 2.95em;
+}
+.touch #main button:not(.action) {
+  height: 2.36em;
+  font-size: 1.24em;
+  padding-left: 1em;
+}
+.touch #main .action {
+  margin-bottom: 0.04em;
+  font-size: 1.52em;
+  height: 2.18em;
+}
+.touch #main button[data-go="frontier"] b {
+  font-size: 0.68em;
+}
+.touch #brand {
+  margin: 0 0 3.6em 0;
+  font-size: 0.92em;
+}
+.touch #testbuild {
+  bottom: calc(100% + 0.5em);
+  font-size: 1.95em;
+}
+.touch #footer .round,
+.touch #close {
+  min-height: 38px;
+  min-width: 38px;
+  font-size: clamp(16px, 4.6vh, 23px);
+}
+.touch #overlay {
+  background: #010e0cc9;
+  backdrop-filter: none;
+}
+.touch #overlay article {
+  width: min(36em, 86vw);
+  max-height: 94vh;
+  font-size: clamp(13px, 3.15vh, 21px);
+  padding: 1.25em 2em 1.4em;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.touch #overlay #close {
+  position: sticky;
+  top: 0;
+  float: right;
+  margin: -0.5em -1em 0 0;
+  background: #113a30;
+  z-index: 1;
+}
+.touch #overlay h1 {
+  font-size: 2em;
+  margin: 0.12em 0 0.52em;
+}
+.touch #overlay section {
+  gap: 0.5em;
+}
+.touch #overlay section button {
+  min-height: 2.3em;
+}
+.touch #overlay section input {
+  width: 44%;
+  height: 2.4em;
+}
+.touch #overlay section label button {
+  min-height: 2.5em;
+  min-width: 10em;
+}
+.touch #overlay #comic {
+  clear: both;
+}
+.touch .touchGuide {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4em 0.9em;
+}
+.touch .touchGuide div {
+  background: #09221d;
+  padding: 0.65em 0.8em;
+  line-height: 1.32;
+  border-left: 0.19em solid var(--green);
+}
+.touch .touchGuide b {
+  display: block;
+  letter-spacing: 0.07em;
+  font-size: 0.96em;
+}
+#pad {
+  --scale: 1;
+  --unit: clamp(49px, min(8vw, 16.5vh), 104px);
+  font-size: calc(var(--unit) * var(--scale));
+  inset: auto 0 max(12px, 5vh);
+  position: fixed;
+  pointer-events: none;
+  z-index: 3;
+  color: #dbfff9;
+  --edge: max(0.24em, 2.2vw);
+  --rim: #6fbbaaa6;
+}
+#pad[data-size="small"] {
+  --scale: 0.87;
+}
+#pad[data-size="large"] {
+  --scale: 1.15;
+}
+#pad button {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 0.022em;
+  pointer-events: auto;
+  font-size: 1em;
+  border-radius: 50%;
+  width: 1em;
+  height: 1em;
+  padding: 0;
+  background: linear-gradient(161deg, #153b39f5, #06201fe8);
+  box-shadow:
+    0 0 0 0.046em #031212c9,
+    0 0.074em 0.026em #0009,
+    inset 0 0.05em 0.036em #ffffff20;
+  border: 0.036em solid var(--rim);
+  color: inherit;
+  transition: transform 0.055s ease;
+  -webkit-touch-callout: none;
+}
+#pad button > * {
+  pointer-events: none;
+}
+#pad button svg {
+  width: 0.5em;
+  height: 0.5em;
+  stroke-width: 3.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#pad button span {
+  font: 0.175em/1 Cond;
+  letter-spacing: 0.04em;
+}
+#pad .steer {
+  position: absolute;
+  left: var(--edge);
+  bottom: 0.14em;
+  width: 2.1em;
+  height: 1.12em;
+  display: flex;
+  gap: 0.075em;
+  pointer-events: none;
+}
+#pad .steer button {
+  position: relative;
+  border-radius: 0.37em 0.16em 0.16em 0.37em;
+  height: 100%;
+  flex: 1;
+}
+#pad .steer button + button {
+  border-radius: 0.16em 0.37em 0.37em 0.16em;
+}
+#pad .steer button svg {
+  width: 0.57em;
+  height: 0.57em;
+  stroke-width: 5;
+}
+#pad [data-pad="attack"] {
+  right: var(--edge);
+  bottom: 0;
+  width: 1.24em;
+  height: 1.24em;
+  color: #0b2619;
+  background: linear-gradient(145deg, #f5ff95, #baff14 46%, #74d925);
+  border-color: #daff73;
+  box-shadow:
+    0 0 0 0.05em #081b16,
+    0 0.083em 0.025em #020d0dcc,
+    inset 0 -0.065em 0 #469a2c;
+}
+#pad [data-pad="attack"] svg {
+  width: 0.61em;
+  height: 0.61em;
+  margin-top: -0.075em;
+}
+#pad [data-pad="attack"] span {
+  font-size: 0.2em;
+}
+#pad [data-pad="jump"] {
+  right: calc(var(--edge) + 1.32em);
+  bottom: 0.54em;
+  width: 1.075em;
+  height: 1.075em;
+  border-color: #7cf3f9;
+  color: #bafcff;
+}
+#pad [data-pad="dodge"] {
+  --charge: 100%;
+  right: calc(var(--edge) + 0.12em);
+  bottom: 1.45em;
+  width: 0.93em;
+  height: 0.93em;
+  color: #ffcb71;
+  border-color: transparent;
+  background:
+    linear-gradient(#193030, #081c1d) padding-box,
+    conic-gradient(#ffca62 var(--charge), #49605c 0) border-box;
+}
+#pad [data-pad="dodge"] svg {
+  height: 0.42em;
+  stroke-width: 4;
+}
+#pad [data-pad="dodge"].waiting {
+  color: #a8aea2;
+}
+#pad [data-pad="watch"] {
+  left: calc(var(--edge) + 0.48em);
+  bottom: 1.46em;
+  color: var(--green);
+  border-color: #a1bd96;
+}
+#pad [data-pad="watch"] svg {
+  width: 0.61em;
+  height: 0.61em;
+  stroke: none;
+}
+#pad [data-pad="watch"] span {
+  font-size: 0.15em;
+  letter-spacing: 0.01em;
+}
+#pad button.held {
+  color: #00160e;
+  background: #e2ff73;
+  box-shadow: 0 0 0.3em #baff144a;
+  transform: scale(0.92) !important;
+}
+#pad [data-pad="attack"].held {
+  background: #f3ffe7;
+}
+#pad [data-pad="watch"].held {
+  color: #9fea00;
+  background: #153b39;
+}
+@media (max-aspect-ratio: 17/10) {
+  #pad {
+    --unit: clamp(44px, 8.25vw, 92px);
+    --edge: 0.18em;
+  }
+  #pad button {
+    opacity: 0.86;
+  }
+  #pad button.held {
+    opacity: 1;
+  }
+  .touch #view #boss {
+    width: 44%;
+    left: 28%;
+  }
+}
+@media (orientation: portrait) {
+  .touch #rotate {
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(ellipse at 50% 40%, #194e37, #041814 69%);
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 1em;
+    color: #e5ffde;
+    font: 6vw Title;
+    text-transform: uppercase;
+    z-index: 12;
+  }
+  .touch #rotate svg {
+    width: 3.5em;
+    height: 3.5em;
+    color: var(--green);
+  }
+}
+
+/* Outfits and saved Omnitrix settings. */
+#footer .tools {
+  align-items: center;
+}
+#footer [data-go="skins"] {
+  color: var(--green);
+  background: #081e1ade;
+  font: clamp(14px, 3.65vh, 23px) Cond;
+  padding: 0 1em;
+  min-height: 38px;
+  height: 2.6em;
+  letter-spacing: 0.02em;
+  box-shadow: inset 0 -2px #aeff1d89;
+}
+#footer [data-go="skins"] svg {
+  width: 1.38em;
+  height: 1.38em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+#footer [data-go="skins"]:is(:hover, .selected) {
+  background: #285549;
+}
+#overlay[data-panel="skins"] article {
+  width: min(56em, 94vw);
+  max-height: 94vh;
+  padding: 1.4em 2em;
+  font-size: clamp(12px, 3vh, 24px);
+  overflow: auto;
+}
+#overlay[data-panel="skins"] h1 {
+  font-size: 2.5em;
+  margin-bottom: 0.38em;
+}
+#looks {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.46em;
+}
+#looks button {
+  display: flex;
+  flex-direction: column;
+  height: auto;
+  width: 100%;
+  padding: 0;
+  gap: 0;
+  box-shadow: inset 0 0 0 1.6px var(--accent);
+  background:
+    repeating-linear-gradient(125deg, #060f1744 0 2px, transparent 2px 12px),
+    radial-gradient(ellipse at 55% 66%, var(--accent) -45%, #122730 73%);
+  font: 1.12em Cond;
+  color: white;
+  position: relative;
+  clip-path: polygon(
+    0.62em 0,
+    100% 0,
+    100% calc(100% - 0.62em),
+    calc(100% - 0.62em) 100%,
+    0 100%,
+    0 0.62em
+  );
+}
+#looks button:is(:hover, .selected, [aria-pressed="true"]) {
+  box-shadow: inset 0 0 0 0.2em var(--accent);
+}
+#looks canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 240/314;
+}
+#looks span {
+  background: #07191b;
+  color: var(--accent);
+  padding: 0.44em 0;
+  width: 100%;
+  text-align: center;
+}
+#looks [aria-pressed="true"] span {
+  background: var(--accent);
+  color: #07191b;
+}
+#looks [aria-pressed="true"]::before {
+  content: "✓";
+  position: absolute;
+  right: 0;
+  top: 0;
+  padding: 0.15em 0.35em;
+  background: var(--accent);
+  color: #101916;
+  font-weight: bold;
+}
+#masterInfo {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  padding: 0.85em 1.1em;
+  background: #071b1d;
+  line-height: 1.3;
+  color: #d4efea;
+}
+#masterInfo strong {
+  font: 1.32em Title;
+  text-transform: uppercase;
+  color: var(--green);
+}
+#masterInfo button {
+  margin-left: auto;
+  min-width: 7.5em;
+  justify-content: center;
+  color: var(--green);
+  background: #24403a;
+  white-space: nowrap;
+}
+#masterInfo button[aria-pressed="true"] {
+  background: var(--green);
+  color: #10251a;
+}
+@media (max-aspect-ratio: 4/3) {
+  #looks {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+#pad [data-pad="quick"] {
+  left: calc(var(--edge) + 1.62em);
+  bottom: 1.48em;
+  width: 0.87em;
+  height: 0.87em;
+  color: #ffde61;
+  border-color: #ffde61;
+}
+#pad [data-pad="quick"] svg {
+  width: 0.4em;
+  height: 0.4em;
+}
+#pad [data-pad="quick"] span {
+  font-size: 0.14em;
+}
+#view #status {
+  width: 199em;
+}
+#view #vital {
+  position: absolute;
+  top: calc(19 * var(--px));
+  right: calc(7 * var(--px));
+  font: calc(11 * var(--px))/1 Digits;
+  color: var(--ice);
+}
+#view #status.critical #vital {
+  color: #ff9278;
+}
+#view #status.critical #health i {
+  background: #ff6342;
+}
+#view #status.master #watch {
+  background: #98631f;
+  color: #ffe26c;
+}
+#view #status.master #name {
+  color: #ffe26c;
+}
+#view #health::after {
+  position: absolute;
+  content: "";
+  inset: 0;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0 9.1%,
+    #081b1eaa 9.1% 10%
+  );
+}
+#view #distance {
+  font: calc(10 * var(--px))/1 Digits;
+  color: var(--ice);
+}
+#view #progress {
+  flex: 1;
+}
+#pad button.overlap {
+  opacity: 0.32;
+}
+#pad button.overlap.held {
+  opacity: 0.5;
+}
+/* Live mode trades the score for a single row above the playfield.
+   Scale the whole row as a unit, leaving HP and pause in place. */
+.dialOpen #view :is(#score, #banner) {
+  visibility: hidden;
+}
+#liveWatch {
+  --green: #beff26;
+  position: fixed;
+  z-index: 4;
+  display: grid;
+  grid-template-columns: 1fr 1fr 3.54fr 1fr 1fr;
+  width: 7.76em;
+  height: 1em;
+  padding: 0.04em;
+  gap: 0.035em;
+  background: #06191df5;
+  clip-path: polygon(
+    0.17em 0,
+    100% 0,
+    100% calc(100% - 0.17em),
+    calc(100% - 0.17em) 100%,
+    0 100%,
+    0 0.17em
+  );
+  transition: opacity 0.08s linear;
+}
+#liveWatch,
+#liveWatch * {
+  touch-action: none;
+}
+#liveWatch.obscures {
+  opacity: 0.28;
+}
+#liveWatch button {
+  color: var(--green);
+  background: linear-gradient(155deg, #1f4440, #0a2727);
+  min-width: 0;
+  height: 100%;
+  font-size: 1em;
+  gap: 0;
+}
+#liveWatch button svg {
+  width: 0.42em;
+  height: 0.42em;
+  pointer-events: none;
+  stroke-width: 3;
+}
+#liveWatch button[data-live="list"] {
+  gap: 0.05em;
+  flex-direction: column;
+  font-size: 0.237em;
+  color: #d6f6eb;
+}
+#liveWatch button[data-live="list"] svg {
+  width: 1.5em;
+  height: 1.5em;
+  stroke-width: 1.9;
+}
+#liveWatch button[data-live="close"] {
+  color: #e3fff5;
+}
+#liveWatch button[data-live="confirm"] {
+  background: linear-gradient(102deg, #2a4a26, #142a20);
+  box-shadow: inset 0 -0.045em var(--green);
+  justify-content: flex-start;
+  gap: 0.025em;
+  position: relative;
+}
+#liveWatch canvas {
+  width: 0.92em;
+  height: 0.92em;
+  pointer-events: none;
+}
+#liveWatch span {
+  flex: 1;
+  min-width: 0;
+  padding-right: 0.07em;
+  pointer-events: none;
+  letter-spacing: 0.008em;
+}
+#liveWatch strong {
+  font: 0.322em/1.25 Title;
+  display: block;
+  white-space: nowrap;
+  color: var(--green);
+}
+#liveWatch small {
+  font: 0.225em/1.28 Cond;
+  display: block;
+  letter-spacing: 0.07em;
+  color: white;
+}
+#liveWatch button:active,
+#liveWatch button:focus-visible {
+  background: #3a6046;
+}
+#liveWatch.exhausted,
+#pad [data-pad="watch"].exhausted,
+#view #watch.exhausted {
+  --green: #ff654f;
+  color: #ff654f;
+}
+#liveWatch.pressing button:not([data-live="confirm"]) {
+  opacity: 0.48;
+}
+#liveWatch.impact button[data-live="confirm"] {
+  background: #43752c;
+}
+#view #watch.exhausted,
+#pad [data-pad="watch"].exhausted,
+#liveWatch.exhausted button[data-live="confirm"] {
+  background: #591f23;
+  border-color: #f86045;
+}

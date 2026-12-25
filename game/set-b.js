@@ -19,6 +19,10 @@
     mint = "#c8ffca";
   const { PI, cos, sin, max, min, abs, hypot, atan2 } = Math;
   const paths = new Map();
+  let gait, layered, shotEase, land, apex;
+  function footLift(angle) {
+    return max(0, (layered ? -1 : 1) * sin(angle));
+  }
   let c, t, s, q, w, move, jump, fall, air, strike, wind, hurt, idle;
   function path(d, f, b = K, n = w) {
     let p = paths.get(d);
@@ -89,12 +93,16 @@
   }
   // Three-toed spring-loaded hind limbs and splayed feet.
   function galvanLeg(x, y, side) {
-    const a = t * 16 + (side < 0 ? PI : 0),
+    const a = gait + (side < 0 ? PI : 0),
       step = move * cos(a),
-      up = move * max(0, sin(a));
+      up = move * footLift(a);
     const kx = x + side * (8 - 3.8 * move) + step * 6 + 2 + air * 3,
       ky = y + 3.4 + step * 1.6 - up * 4 - air * 4.3,
-      fx = side * (8 - 4 * move) + step * 10 - side * air * 3 - 3 * jump,
+      fx =
+        side * (8 - 4 * move) +
+        step * (layered ? 11.14 : 10) -
+        side * air * 3 -
+        3 * jump,
       fy = -1.65 - up * 6 - air * (side < 0 ? 6 : 3);
     limb(x, y, kx, ky, 3.3, W, K, 1.17);
     limb(x - 0.27, y + 0.92, kx - 0.15, ky + 0.88, 0.98, pale, null);
@@ -119,7 +127,8 @@
   }
   function galvanArm(x, y, near) {
     const side = near ? -1 : 1,
-      step = 0.79 * cos(t * 16) * move * side,
+      armBlend = near ? 1 - 0.96 * shotEase : 1,
+      step = armBlend * 0.79 * cos(gait) * move * side,
       reach = near ? strike * (1 - 0.94 * wind) : 0;
     const ex =
         x +
@@ -127,7 +136,7 @@
         step * 5 +
         reach * 12 +
         (near ? -7 : 6) * wind +
-        air * side * 4,
+        armBlend * air * side * 4,
       ey =
         y +
         6 +
@@ -135,14 +144,14 @@
         Math.abs(step) * 2 -
         reach * 4 -
         wind * (near ? 5.4 : 1) -
-        air * 5;
+        armBlend * air * 5;
     const fx =
         ex +
         side * 1.6 -
         step * 5 +
         4 +
         reach * 8 +
-        air * side * 4 +
+        armBlend * air * side * 4 +
         (near ? -5 : 0) * wind,
       fy =
         ey +
@@ -151,7 +160,7 @@
         step * step * 5 -
         reach * 7 -
         (near ? 6 : 4) * wind -
-        air * 4;
+        armBlend * air * 4;
     limb(x, y, ex, ey, 2.76, W, K, 1);
     limb(ex, ey, fx, fy, 2.32, W, K, 0.93);
     link(ex, ey, fx, fy);
@@ -159,7 +168,12 @@
     path("M7 -1.53H10V1.54H7Z", black, K, 0.52);
     pop();
     const angle =
-      0.51 + side * 0.23 + step * 0.43 - reach * 0.65 - wind * 1.6 - air * 0.7;
+      0.51 +
+      side * 0.23 +
+      step * 0.43 -
+      reach * 0.65 -
+      wind * 1.6 -
+      armBlend * air * 0.7;
     galvanHand(fx, fy, angle, near ? 0.89 : 0.74);
     if (near && s === "attack" && q < 0.305) {
       at(fx + cos(angle) * 5, fy + sin(angle) * 5 - 2, t * 7);
@@ -184,7 +198,13 @@
   function galvan() {
     w = 1.11;
     const x = -2 + 3.9 * strike - 1.1 * wind + move * 2 - hurt * 2,
-      y = -12.7 + idle * 0.45 + move * 1.04 * sin(t * 32) - air + 1.5 * wind;
+      y =
+        -12.7 +
+        1.4 * land +
+        idle * 0.45 +
+        move * 1.04 * sin(2 * gait) -
+        air +
+        1.5 * wind;
     galvanLeg(x + 1, y, 1);
     galvanLeg(x - 1, y, -1);
     galvanArm(x + 3, y - 5, false);
@@ -194,11 +214,11 @@
     fill("M.41 -10L3.21 -10L4 -7L3 -4L2.41 1L.8 2L.31 .26L1 -5Z", K);
     disc(-4.02, -6.62, 2.71, 0.86, 0.21);
     pop();
-    galvanArm(x - 2, y - 4.8, true);
+    if (!shotEase) galvanArm(x - 2, y - 4.8, true);
     at(
       x + 5 + move * 0.92,
       y - 14.67 + 0.47 * idle + wind * 0.4,
-      move * 0.14 - strike * 0.06 - 0.41 * hurt - 0.18 * jump,
+      move * 0.14 - strike * 0.06 - 0.41 * hurt - 0.18 * jump + 0.16 * fall,
     );
     path(
       "M-9 -3Q-9.5 -8 1 -8Q10 -9 11 -3L10 .6L6.17 6L5.6 8L.91 8L-.64 6L-7 3Z",
@@ -215,6 +235,7 @@
       0.59,
     );
     pop();
+    if (shotEase) galvanArm(x - 2, y - 4.8, true);
   }
   // Four eye stalks independently track the target and converge before spitting.
   function stalk(x, y, r, l, near) {
@@ -295,7 +316,10 @@
   }
   function lepidopterran() {
     w = 1.49;
-    const f = sin(t * (air ? 38 : 32)),
+    const scull = layered ? move * cos(gait) + 0.7 * air : 0,
+      f = layered
+        ? sin(t * 32 + 0.25 * move * sin(gait))
+        : sin(t * (air ? 38 : 32)),
       crouch = wind * 1.93;
     at(
       2 + strike * 2.8 - 4 * wind,
@@ -309,7 +333,7 @@
     );
     bugWing(-1, -6, 0.16 + 0.33 * f - 0.1 * move, 0.68, 0.63);
     bugTail();
-    bugLeg(0, 0, -0.2 + sin(t * 7) * 0.12, 0.83);
+    bugLeg(0, 0, -0.2 + 0.28 * scull + sin(t * 7) * 0.12, 0.83);
     bugArm(7, -1, -0.55 + 0.17 * idle - 0.32 * strike, 0.95);
     stalk(9, -7, -0.74 + 0.64 * strike + 0.08 * idle, 13, false);
     stalk(10, -2, 0.59 - 0.66 * strike + 0.1 * sin(t * 4), 14, false);
@@ -318,7 +342,7 @@
     fill("M-13 -5L-4 -9L-9 -1L-3 5L6 8L11 4L8 9L5 10L-4 10L-13 2Z", pale);
     fill("M-9 -10L-4 -11L-5 0L.5 6L6 11L2 11L-6 6L-10 1Z", K);
     bugWing(-6, -9, -0.12 + 0.28 * f - 0.11 * move, 0.88, 0.69 + f * 0.07);
-    bugLeg(-5, -1, 0.1 - 0.13 * sin(t * 7), 1);
+    bugLeg(-5, -1, 0.1 - 0.28 * scull - 0.13 * sin(t * 7), 1);
     at(8, -5, -0.06 + 0.13 * strike);
     path("M-4 -3L-7 -9L-2 -8L2 -15L3 -7L9 -9L8 -1Z", leaf);
     fill("M-2 -6L1 -12L1 -6Z", lime);
@@ -330,16 +354,29 @@
     pop();
     stalk(1, -9, -0.92 + 0.62 * strike + 0.06 * idle, 12, true);
     stalk(1, -3, 0.53 - 0.4 * strike + 0.13 * idle, 12.1, true);
-    bugArm(-7, 0, 0.34 + 0.14 * sin(t * 8) + move * 0.43 - 0.17 * jump, 0.9);
+    bugArm(
+      -7,
+      0,
+      0.34 +
+        0.14 * sin(t * 8) +
+        move * 0.43 +
+        0.18 * scull * (1 - shotEase) -
+        0.17 * jump,
+      0.9,
+    );
     pop();
   }
   function fishLeg(x, y, side) {
-    const phase = t * 13 + (side === 1 ? 0 : PI),
+    const phase = gait + (side === 1 ? 0 : PI),
       step = cos(phase) * move,
-      lift = max(0, sin(phase)) * move;
+      lift = footLift(phase) * move;
     const kx = x + 3 + side * 2 + step * 8,
       ky = y + 9 - lift * 3 - air * 5,
-      fx = 9 * side * (1 - move * 0.58) + step * 15 - side * air * 4 - 5 * jump,
+      fx =
+        9 * side * (1 - move * 0.58) +
+        step * (layered ? 14.64 : 15) -
+        side * air * 4 -
+        5 * jump,
       fy = -4 - lift * 8 - air * (side < 0 ? 9 : 3);
     link(x, y, kx, ky);
     path("M-2 -3L4 -5L10 -3L12 2L8 4L2 5L-2 3Z", black);
@@ -375,7 +412,7 @@
   }
   function fishArm(x, y, near) {
     const side = near ? -1 : 1,
-      step = 0.79 * side * move * cos(t * 13),
+      step = 0.79 * (1 - 0.6 * shotEase) * side * move * cos(gait),
       ex = x + side * 9 - step * 7 - strike * 5,
       ey = y + 7 + idle * 1.25 - 3 * air - 3.8 * wind + 2 * step,
       fx = ex + 4.5 + side * 4.3 - step * 9 - strike * 6,
@@ -444,7 +481,13 @@
   function piscciss() {
     w = 1.44;
     const x = move * 2 + strike * 6 - 2 * wind - 2 * hurt,
-      y = -24 + idle * 0.6 + move * sin(t * 26) * 1.54 + wind * 2.2,
+      y =
+        -24 +
+        2.8 * land -
+        2 * apex +
+        idle * 0.6 +
+        move * sin(2 * gait) * 1.54 +
+        wind * 2.2,
       open =
         s === "attack"
           ? max(0, sin(PI * min(1, q / 0.376)))
@@ -489,24 +532,43 @@
     pop();
     fishArm(x - 10, y - 17, true);
   }
-  window.paintSetB = function (ctx, id, seconds, state, progress = 0) {
+  window.paintSetB = function (ctx, id, seconds, state, progress = 0, motion) {
     if (id < 9 || id > 11) return false;
     c = ctx;
     t = seconds;
     s = state;
     q = min(1, max(0, progress || 0));
     idle = sin(t * 5.38);
-    move = +(s === "move");
-    jump = +(s === "jump");
-    fall = +(s === "fall");
-    air = jump + fall;
+    const locomotion = motion?.state || s;
+    layered = !!motion;
+    gait = Number.isFinite(motion?.phase)
+      ? motion.phase
+      : t * (id === 9 ? 16 : id === 10 ? 7 : 13);
+    const pace = min(1, max(0, motion?.speed ?? 1));
+    move = locomotion === "move" ? pace : 0;
+    land = motion?.landing || 0;
+    const flight = min(1, max(0, motion?.airQ ?? 0));
+    const ease = flight * flight * (3 - 2 * flight);
+    apex = motion?.apex ?? (locomotion === "jump" && layered ? ease : 0);
+    jump = locomotion === "jump" ? 1 - apex : 0;
+    fall = locomotion === "fall" ? 1 - apex : 0;
+    air =
+      layered && (locomotion === "jump" || locomotion === "fall")
+        ? 0.92 +
+          0.31 * apex -
+          0.35 * jump * (1 - ease) -
+          0.55 * fall * ease +
+          0.08 * sin(t * 9)
+        : jump + fall;
     hurt = s === "hurt" ? sin(PI * q) : 0;
     wind = s === "attack" ? sin(PI * min(1, q / 0.285)) : 0;
     strike =
       s === "attack"
         ? sin(PI * Math.pow(max(0, (q - 0.125) / 0.875), 0.55))
         : 0;
+    shotEase = layered ? max(wind, strike) : 0;
     c.save();
+    if (land) c.scale(1 + 0.034 * land, 1 - 0.067 * land);
     c.lineCap = "round";
     c.lineJoin = "round";
     if (hurt) c.transform(1, 0, hurt * 0.069, 1 - hurt * 0.084, 0, 0);

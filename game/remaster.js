@@ -29,27 +29,22 @@
     music: 78,
     effects: 93,
     muted: false,
+    autoFire: false,
+    padSize: "normal",
     hd: true,
     fx: true,
     ...read("options", {}),
   };
   const chapters = [
     "",
-    "Vale selvagem",
-    "Confronto no vale",
-    "Fuga pelo vale",
-    "Ruínas inundadas",
-    "Confronto nas ruínas",
-    "Fuga pelas ruínas",
+    "Wild Valley",
+    "Valley Showdown",
+    "Valley Escape",
+    "Flooded Ruins",
+    "Ruins Showdown",
+    "Escape from the Ruins",
   ];
-  const names = [
-    "",
-    "BEN",
-    "BESTA",
-    "BALA DE CANHÃO",
-    "CHAMA",
-    "CIPÓ SELVAGEM",
-  ];
+  const names = ["", "BEN", "WILDMUTT", "CANNONBOLT", "HEATBLAST", "WILDVINE"];
   const controls = window.PursuitControls;
   let save = read("save", null),
     record = +read("record", 0) || 0,
@@ -100,7 +95,8 @@
   };
   function resolution() {
     return opts.hd
-      ? game?.renderType !== Phaser.CANVAS &&
+      ? !TouchPad.enabled &&
+        game?.renderType !== Phaser.CANVAS &&
         Math.min(innerHeight, innerWidth / 1.5) * devicePixelRatio > 850
         ? 3
         : 2
@@ -121,6 +117,7 @@
     }
   }
   function apply() {
+    TouchPad.resize(opts.padSize);
     BenAudio.set(opts);
     Frontier.configure(opts);
     HDCharacters.enabled = !!opts.hd;
@@ -162,8 +159,8 @@
     };
     best();
     const ok = write("save", save);
-    if (!ok) notify("Não foi possível salvar neste dispositivo.");
-    else if (isCheckpoint) notify("Progresso salvo", 1450);
+    if (!ok) notify("Could not save on this device.");
+    else if (isCheckpoint) notify("Progress saved", 1450);
   }
   function checkpoint() {
     if (save?.level === G.level && Math.abs(save.x - G.posX) < 2) return;
@@ -183,9 +180,38 @@
     gl.getExtension("WEBGL_lose_context")?.loseContext();
     return useCanvas ? Phaser.CANVAS : Phaser.AUTO;
   }
-  window.Remaster = { clock, resolution, checkpoint, renderer };
+  window.Remaster = {
+    clock,
+    resolution,
+    checkpoint,
+    renderer,
+    get autoFire() {
+      return !!opts.autoFire;
+    },
+    get playable() {
+      return (
+        playing &&
+        panel === "game" &&
+        !game?.paused &&
+        G.playerAlive &&
+        !G.pause &&
+        !G.levelChanging &&
+        G.mode_collision &&
+        !G.actionEndEscene
+      );
+    },
+    backAndroid() {
+      if (Wrist.dismiss()) return true;
+      if (panel === "home" || panel === "loading") return false;
+      if (panel === "frontier") Frontier.back();
+      else back();
+      return true;
+    },
+  };
   window.addEventListener("resize", fit);
   function setMode(which) {
+    if (which !== "game") Wrist.close();
+    TouchPad.clear?.();
     panel = which;
     navIndex = -1;
     waitPad = true;
@@ -204,9 +230,9 @@
     $("#boot").hidden = true;
     $("#footer").hidden = menu.hidden = false;
     $("#quit").hidden = !window.BenDesktop;
-    $("#main .action span").textContent = save ? "Continuar" : "Jogar";
+    $("#main .action span").textContent = save ? "Continue" : "Play";
     $("#main [data-go=new]").hidden = !save;
-    $("#main .action").title = save ? chapters[save.level] : "Iniciar campanha";
+    $("#main .action").title = save ? chapters[save.level] : "Start campaign";
     setMode("home");
     BenAudio.duck(false);
     game.canvas.style.filter = "";
@@ -242,7 +268,7 @@
       G.actionEndEscene ||
       G.pieceModulator
     ) {
-      notify("Omnitrix indisponível durante a transição.", 1300);
+      notify("Omnitrix unavailable during transitions.", 1300);
       return;
     }
     setMode("frontier");
@@ -254,7 +280,7 @@
       ClassicForms.id,
       (i) => {
         resume();
-        controls.chooseSlot(i);
+        if (i != null) Wrist.activate("story", i);
       },
       () => go("mute"),
     );
@@ -292,7 +318,7 @@
     if (panel === "pause") resume();
     else if (panel === "comic") show("help");
     else if (["exit", "reset"].includes(panel)) showMenu();
-    else if (["help", "options", "restart"].includes(panel))
+    else if (["help", "skins", "options", "restart"].includes(panel))
       playing ? show("pause") : showMenu();
     else if (panel === "game") pause();
     else if (panel === "home" && window.BenDesktop) show("exit");
@@ -319,6 +345,7 @@
     '"><output>' +
     opts[key] +
     "</output></label>";
+  const sizeNames = { small: "Small", normal: "Normal", large: "Large" };
   const toggle = (label, key, value) =>
     "<label>" + label + btn(value, key) + "</label>";
   function show(id) {
@@ -328,102 +355,128 @@
       text = "";
     switch (id) {
       case "pause":
-        sub = "FASE 0" + (G.level <= 3 ? 1 : 2) + "  /  " + chapters[G.level];
-        title = "Jogo pausado";
+        sub = "STAGE 0" + (G.level <= 3 ? 1 : 2) + "  /  " + chapters[G.level];
+        title = "Game Paused";
         text =
-          btn("Continuar", "back", "play", true) +
-          btn("Como jogar", "help", "pad") +
-          btn("Opções", "options", "cog") +
-          btn("Voltar ao último ponto salvo", "restart", "back") +
-          btn("Menu principal", "home", "exit");
+          btn("Resume", "back", "play", true) +
+          btn("Ben’s Outfits", "skins", "shirt") +
+          btn("How to Play", "help", "controller") +
+          btn("Options", "options", "cog") +
+          btn("Restart from Checkpoint", "restart", "back") +
+          btn("Main Menu", "home", "exit");
+        break;
+      case "skins":
+        title = "Ben’s Outfits";
+        sub = "OMNITRIX   /   CUSTOMIZE";
+        text = Omnitrix.closet();
         break;
       case "help":
-        title = "Como jogar";
-        sub = "BEN 10  /  MANUAL";
+        title = "How to Play";
+        sub = "BEN 10  /  FIELD GUIDE";
+        if (TouchPad.enabled) {
+          text =
+            "<p>Find the Transmodulator parts before Dr. Animo does. Defeat the boss and return to the Rust Bucket.</p>" +
+            '<div class="touchGuide"><div><b>MOVE</b>Slide between the arrows to change direction.</div>' +
+            "<div><b>JUMP</b>Hold to jump higher. Land on regular enemies to bounce.</div>" +
+            "<div><b>ATTACK</b>Hold to keep attacking. Swipe up to jump while attacking.</div>" +
+            "<div><b>ROLL / DODGE</b>Ben rolls on the ground. Dodge in midair or as an alien. The ring shows the cooldown.</div>" +
+            "<div><b>OMNITRIX</b>Tap the watch while running or jumping. Use the dial arrows to pick an alien. Tap the center to transform.</div>" +
+            "<div><b>LIST</b>Tap LIST to pause and choose from all 12 aliens. A red dial means the Omnitrix is recharging.</div></div>" +
+            "<p>Hold Jump to fly as Stinkfly or glide as Ghostfreak. Avoid the orange warning lines and strike when you see <b>ATTACK!</b></p>" +
+            '<div class="row">' +
+            btn("Original Comic", "comic") +
+            btn("Back", "back", "back") +
+            "</div>";
+          break;
+        }
         text =
-          "<p>Recupere as peças do Transmodulador antes do Dr. Animal. Derrote o chefe e volte para a Lata Velha. Colete cartas para ganhar pontos e vidas.</p>" +
-          '<div class="grid"><div><kbd>A</kbd><kbd>D</kbd> ou ← → &nbsp; Mover</div><div><kbd>W</kbd>, K ou ↑ &nbsp; Pular</div><div><kbd>Espaço</kbd> ou J &nbsp; Atacar</div><div><kbd>Esc</kbd> Pausar</div></div>' +
-          "<p>Use <b>Z</b> ou <b>Tab</b> para escolher um alien, inclusive no ar. <b>0</b> volta ao Ben. Segure <b>J</b> para repetir o ataque. A mira verde indica o alvo automático. Pule sobre inimigos comuns para quicar.</p>" +
-          '<div class="grid"><div><kbd>1</kbd> Chama</div><div><kbd>2</kbd> Bala de Canhão</div><div><kbd>3</kbd> Besta</div><div><kbd>4</kbd> Cipó Selvagem</div></div>' +
-          "<p><b>5</b> Diamante · <b>6</b> XLR8 · <b>7</b> Quatro Braços · <b>8</b> Massa Cinzenta · <b>9</b> Insectoide · <b>Q</b> Aquático · <b>E</b> Ultra T · <b>R</b> Fantasmático. Na Operação Mutante, abra o seletor com <b>Z</b>.</p>" +
-          '<p><b>Controle</b> &nbsp; Analógico ou direcional para mover, A para pular, X para atacar, Y abre os 12 aliens. Start pausa o jogo.</p><div class="row">' +
-          btn("Prólogo original", "comic") +
-          btn("Voltar", "back", "back") +
+          "<p>Find the Transmodulator parts before Dr. Animo does. Defeat the boss and return to the Rust Bucket. Collect cards for points and extra lives.</p>" +
+          '<div class="grid"><div><kbd>A</kbd><kbd>D</kbd> or ← → &nbsp; Move</div><div><kbd>W</kbd>, K or ↑ &nbsp; Jump</div><div><kbd>Space</kbd> or J &nbsp; Attack</div><div><kbd>Esc</kbd> Pause</div></div>' +
+          "<p>Press <b>Z</b> to open the Omnitrix while running or jumping. Turn the dial with <b>Q / E</b>. Press <b>Z</b> again or <b>Enter</b> to transform. <b>Tab</b> pauses the game to show all 12 aliens. Press <b>0</b> to return to Ben.</p>" +
+          "<p>Press <b>L</b> or <b>Shift</b> to roll as Ben. In midair or as an alien, the same key makes you dodge. Hold <b>J</b> to keep attacking. Hold Jump to fly as Stinkfly or glide as Ghostfreak.</p>" +
+          "<p><b>Shortcuts with the dial closed</b><br><b>1</b> Heatblast · <b>2</b> Cannonbolt · <b>3</b> Wildmutt · <b>4</b> Wildvine · <b>5</b> Diamondhead · <b>6</b> XLR8 · <b>7</b> Four Arms · <b>8</b> Grey Matter · <b>9</b> Stinkfly · <b>Q</b> Ripjaws · <b>E</b> Upgrade · <b>R</b> Ghostfreak</p>" +
+          '<p><b>Gamepad</b> &nbsp; Use the stick or D-pad to move, A to jump, X to attack, Y to choose an alien, RB to roll or dodge and Start to pause.</p><div class="row">' +
+          btn("Original Comic", "comic") +
+          btn("Back", "back", "back") +
           "</div>";
         break;
       case "comic":
-        title = "A missão";
-        sub = "PRÓLOGO ORIGINAL";
-        text = '<div id="comic"></div>' + btn("Voltar", "back", "back");
+        title = "The Mission";
+        sub = "ORIGINAL COMIC";
+        text = '<div id="comic"></div>' + btn("Back", "back", "back");
         break;
       case "options":
-        title = "Opções";
-        sub = "ÁUDIO  /  VÍDEO";
+        title = "Options";
+        sub = "CONTROLS  /  AUDIO  /  VIDEO";
         text =
-          volume("Música", "music") +
-          volume("Efeitos", "effects") +
-          toggle("Som geral", "mute", opts.muted ? "Desligado" : "Ligado") +
-          toggle("Gráficos", "hd", opts.hd ? "Remasterizados" : "Clássicos") +
-          toggle("Efeitos visuais", "fx", opts.fx ? "Ligados" : "Desligados") +
-          btn("Alternar tela cheia &nbsp; [F11]", "full", "expand") +
-          btn("Voltar", "back", "back");
+          toggle("Auto-fire", "autoFire", opts.autoFire ? "On" : "Off") +
+          (TouchPad.enabled
+            ? toggle("Button size", "padSize", sizeNames[opts.padSize])
+            : "") +
+          volume("Music", "music") +
+          volume("Sound effects", "effects") +
+          toggle("Master sound", "mute", opts.muted ? "Off" : "On") +
+          toggle("Graphics", "hd", opts.hd ? "Remastered" : "Classic") +
+          toggle("Visual effects", "fx", opts.fx ? "On" : "Off") +
+          btn("Toggle Fullscreen &nbsp; [F11]", "full", "expand") +
+          btn("Back", "back", "back");
         break;
       case "lost":
       case "won":
         sub =
-          id === "won" ? "TRANSMODULADOR RECUPERADO" : "BEN 10  /  SEM VIDAS";
-        title = id === "won" ? "Missão cumprida!" : "Fim de jogo";
+          id === "won" ? "TRANSMODULATOR RECOVERED" : "BEN 10  /  OUT OF LIVES";
+        title = id === "won" ? "Mission Complete!" : "Game Over";
         text =
-          "<p>Pontos &nbsp; <b>" +
+          "<p>Score &nbsp; <b>" +
           G.score +
-          "</b> &nbsp; &nbsp; Recorde &nbsp; <b>" +
+          "</b> &nbsp; &nbsp; High score &nbsp; <b>" +
           record +
           "</b></p>" +
+          (id === "won"
+            ? "<p><b>Master Control unlocked!</b> Enable it in the Omnitrix.</p>" +
+              btn("New Stages", "expedition", "dial")
+            : "") +
           btn(
-            id === "won" ? "Jogar de novo" : "Tentar de novo",
+            id === "won" ? "Play Again" : "Retry",
             id === "won" ? "fresh" : "retry",
             "play",
             true,
           ) +
-          btn("Menu principal", "home", "exit");
+          btn("Main Menu", "home", "exit");
         break;
       case "halfway":
-        title = "Fase 01 concluída";
-        sub = "A CAMINHO DAS RUÍNAS";
+        title = "Stage 01 Clear";
+        sub = "ON TO THE RUINS";
         text =
-          "<p>Pontos &nbsp; <b>" +
+          "<p>Score &nbsp; <b>" +
           G.score +
-          "</b> &nbsp; &nbsp; Cartas &nbsp; <b>" +
+          "</b> &nbsp; &nbsp; Cards &nbsp; <b>" +
           G.game.coinsTaken() +
           " / 10</b></p>" +
-          btn("Próxima fase", "advance", "play", true);
+          btn("Next Stage", "advance", "play", true);
         break;
       case "reset":
       case "exit":
       case "restart":
         const exiting = id === "exit",
           restarting = id === "restart";
-        title = exiting
-          ? "Sair do jogo?"
-          : restarting
-            ? "Recarregar?"
-            : "Novo jogo?";
+        title = exiting ? "Quit Game?" : restarting ? "Reload?" : "New Game?";
         text =
           "<p>" +
           (exiting
-            ? "O progresso fica salvo até o último ponto de controle."
+            ? "Your progress is saved up to the last checkpoint."
             : restarting
-              ? "Você voltará ao último ponto salvo em " +
+              ? "You’ll return to the last checkpoint in " +
                 chapters[save?.level || 1] +
                 "."
-              : "Isso substituirá a campanha salva em " +
+              : "This will overwrite your saved campaign in " +
                 chapters[save?.level || 1] +
                 ".") +
           "</p>" +
           '<div class="row">' +
-          btn("Cancelar", "back") +
+          btn("Cancel", "back") +
           btn(
-            exiting ? "Sair" : restarting ? "Recarregar" : "Começar",
+            exiting ? "Quit" : restarting ? "Reload" : "Start",
             exiting ? "quit" : restarting ? "retry" : "fresh",
           ) +
           "</div>";
@@ -434,9 +487,16 @@
     $("h1").textContent = title;
     $("#close").hidden = ["lost", "won", "halfway"].includes(id);
     content.innerHTML = text;
+    if (id === "skins") Omnitrix.portraits();
+    $("article").scrollTop = 0;
     if (id === "comic") {
       const rect = game.cache.getFrameByName("ui", "prologue"),
         page = document.createElement("canvas");
+      page.setAttribute("role", "img");
+      page.setAttribute(
+        "aria-label",
+        "Dr. Animo sends his mutants to find parts for his Transmodulator. Ben, Gwen and Grandpa Max investigate. Ben must recover the parts before Animo can finish his device.",
+      );
       page.width = rect.width;
       page.height = rect.height;
       page.style.width = "100%";
@@ -457,7 +517,17 @@
     }
   }
   function go(key) {
+    if (panel === "skins" && (/^look[0-5]$/.test(key) || key === "master")) {
+      if (key === "master") Omnitrix.toggle();
+      else Omnitrix.equip(Number(key.slice(4)));
+      const before = $("article").scrollTop;
+      content.innerHTML = Omnitrix.closet();
+      Omnitrix.portraits();
+      $("article").scrollTop = before;
+      return;
+    }
     switch (key) {
+      case "expedition":
       case "frontier":
         setMode("frontier");
         home.hidden = true;
@@ -469,6 +539,7 @@
             showMenu();
           },
           () => go("mute"),
+          key === "expedition",
         );
       case "start":
       case "retry":
@@ -493,6 +564,15 @@
         else if (document.fullscreenElement) document.exitFullscreen();
         else document.documentElement.requestFullscreen().catch(() => {});
         return;
+      case "padSize": {
+        opts.padSize =
+          { small: "normal", normal: "large", large: "small" }[opts.padSize] ||
+          "normal";
+        apply();
+        $("#content [data-go=padSize]").textContent = sizeNames[opts.padSize];
+        return;
+      }
+      case "autoFire":
       case "mute":
       case "hd":
       case "fx":
@@ -504,17 +584,21 @@
           selected.textContent =
             key === "mute"
               ? opts.muted
-                ? "Desligado"
-                : "Ligado"
-              : key === "hd"
-                ? opts.hd
-                  ? "Remasterizados"
-                  : "Clássicos"
-                : opts.fx
-                  ? "Ligados"
-                  : "Desligados";
+                ? "Off"
+                : "On"
+              : key === "autoFire"
+                ? opts.autoFire
+                  ? "On"
+                  : "Off"
+                : key === "hd"
+                  ? opts.hd
+                    ? "Remastered"
+                    : "Classic"
+                  : opts.fx
+                    ? "On"
+                    : "Off";
         } else if (panel === "game")
-          notify(opts.muted ? "Som desligado" : "Som ligado", 1000);
+          notify(opts.muted ? "Sound off" : "Sound on", 1000);
         return;
       default:
         return show(key);
@@ -571,6 +655,10 @@
       if (e.ctrlKey || e.altKey || e.metaKey) return;
       if (panel === "frontier") return;
       const key = e.code;
+      if (panel === "game" && key === "KeyC") {
+        if (!e.repeat) ClassicForms.quick();
+        return;
+      }
       if (panel === "game" && (key === "Tab" || key === "KeyZ")) {
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -621,7 +709,7 @@
   window.addEventListener("blur", pause);
   window.addEventListener("pursuitpause", pause);
   window.addEventListener("pursuitroster", openRoster);
-  $("#watch").onclick = openRoster;
+  $("#watch").onclick = () => Wrist.toggle("story");
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) pause();
   });
@@ -763,7 +851,7 @@
   P.HUD.prototype.showHint = function (number) {
     if (number === 5)
       notify(
-        "Minas! Use o Besta (3) para revelá-las ou destrua-as à distância.",
+        "Mines! Use Wildmutt to spot them or shoot them from a distance.",
         4400,
       );
     else pause();
@@ -822,20 +910,20 @@
     const banner = $("#banner");
     banner.hidden = false;
     $("#banner small").textContent =
-      (G.level < 4 ? "FASE 01" : "FASE 02") +
+      (G.level < 4 ? "STAGE 01" : "STAGE 02") +
       "   /   " +
-      (boss ? "CHEFE" : back ? "RETORNO" : "EXPLORAÇÃO");
+      (boss ? "BOSS" : back ? "RETURN" : "EXPLORATION");
     $("#banner strong").textContent = boss
-      ? "Derrote o mutante"
+      ? "Defeat the mutant"
       : back
-        ? "← Volte para a Lata Velha"
+        ? "← Return to the Rust Bucket"
         : chapters[G.level] + "  →";
     startUntil = clock.now + 2000;
     messageUntil = 0;
     storeProgress(state?.checkpoint || false);
-    if (!state?.checkpoint && G.level === 1)
+    if (!state?.checkpoint && G.level === 1 && !TouchPad.enabled)
       notify(
-        "A / D   Mover   •   W   Pular   •   J   Atacar   •   Z   Omnitrix",
+        "A/D   Move   •   W   Jump   •   J   Attack   •   L   Roll / dodge   •   Z   Omnitrix",
         5500,
       );
   };
@@ -844,6 +932,7 @@
     view.hidden = true;
     best();
     if (won) {
+      Omnitrix.complete();
       save = null;
       write("save", null);
     } else if (save) {
@@ -880,8 +969,13 @@
     text(lives, String(Math.max(0, G.playerNumLife)));
     text(
       hero,
-      h.penaltyStatus ? "RECARGA" : ClassicForms.name || names[G.activePlayer],
+      h.penaltyStatus
+        ? "RECHARGING"
+        : ClassicForms.name || names[G.activePlayer],
     );
+    text($("#vital"), String(Math.max(0, Math.ceil(G.playerEnergyLife))));
+    $("#status").classList.toggle("critical", G.playerEnergyLife <= 30);
+    $("#status").classList.toggle("master", Omnitrix.active);
     bars.health.style.transform = "scaleX(" + G.playerEnergyLife / 100 + ")";
     bars.charge.style.transform = "scaleX(" + ClassicForms.ready + ")";
     bars.charge.style.background = h.penaltyStatus ? "#ff735a" : "";
@@ -901,6 +995,10 @@
         "scaleX(" + (returning ? 1 - position : position) + ")";
       bars.progress.style.transformOrigin = returning ? "right" : "left";
       marker.style.left = position * 100 + "%";
+      text(
+        $("#distance"),
+        Math.floor((returning ? 1 - position : position) * 100) + "%",
+      );
       text(arrow, returning ? "←" : "→");
       route.style.flexDirection = returning ? "row-reverse" : "row";
       pursuer.hidden = !G.bossReturn;
@@ -923,6 +1021,7 @@
   scene.update = function () {
     update.call(this);
     if (!playing || game.paused || !G.game || !G.player || !G.world) return;
+    if (!Remaster.playable) Wrist.close();
     worldArt?.draw(opts.hd, opts.fx);
     updateHUD(this);
     ClassicForms.tick(opts.hd);

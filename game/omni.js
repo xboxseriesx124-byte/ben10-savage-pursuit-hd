@@ -3,74 +3,129 @@
 window.Omni = (() => {
   const { abs } = Math,
     clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
-  function closest(foes, x, y, dir, range, dh, previous) {
-    let target = null,
-      best = Infinity;
-    for (const e of foes) {
-      if (e.hp <= 0 || e.hidden) continue;
-      const dx = (e.x - x) * dir,
-        dy = e.y - e.h * 0.48 - y;
-      if (dx < -e.w * 0.4 || dx > range || abs(dy) > dh) continue;
-      let rank = Math.max(0, dx) + abs(dy) * 0.63 - (previous === e ? 30 : 0);
+  const rollDuration = 0.38,
+    dodgeDuration = 0.15,
+    dodgeCooldown = 0.78;
+  // Firing speed and muzzle height vary between forms. Use the same values
+  // for the lead calculation, visual lock and the projectile itself.
+  const guns = {
+    4: { speed: 490, height: 34, offset: 34, radius: 9, type: "fire" },
+    6: { speed: 535, height: 34, offset: 40, radius: 5, type: "shard" },
+    9: { speed: 436, height: 18, offset: 19, radius: 8, type: "shock" },
+    10: { speed: 440, height: 34, offset: 19, radius: 8, type: "goo" },
+    12: { speed: 940, height: 53, offset: 19, radius: 5, type: "ray" },
+  };
+  const unavailable = (e) => e.hp <= 0 || e.hidden;
+  function acquire(m, gun, ctx, firing, dt) {
+    const previous = m.lock;
+    m.lock = null;
+    if (!gun) return;
+    const y = m.y - gun.height;
+    let best = Infinity;
+    for (const e of ctx.foes) {
+      if (
+        unavailable(e) ||
+        e.x + e.w * 0.5 < ctx.viewLeft ||
+        e.x - e.w * 0.5 > ctx.viewRight
+      )
+        continue;
+      const dx = e.x - m.x,
+        dy = abs(e.y - e.h * 0.46 - y);
+      const behind = dx * m.face < -e.w * 0.4;
+      if (abs(dx) > 540 || dy > 278 || (!firing && behind)) continue;
+      // Moving back while shooting keeps the chosen target, even as a
+      // second enemy passes in front of the player. Release to turn freely.
+      if (firing && previous === e) {
+        m.lock = e;
+        break;
+      }
+      const rank =
+        abs(dx) + dy * 0.63 + (behind ? 540 : 0) - (previous === e ? 32 : 0);
       if (rank < best) {
         best = rank;
-        target = e;
+        m.lock = e;
       }
     }
-    return target;
+    const e = m.lock;
+    if (!e) return;
+    if (firing && abs(e.x - m.x) > 1) m.face = Math.sign(e.x - m.x);
+    // Campaign supplies velocity. Estimate it from adjacent simulation
+    // ticks in Operation Mutant, which only stores the enemy positions.
+    const same = e === previous && m.targetX != null;
+    const vx = e.aimX ?? (same ? (e.x - m.targetX) / dt : 0);
+    const vy = e.aimY ?? (same ? (e.y - m.targetY) / dt : 0);
+    m.targetVX = clamp(vx, -215, 215);
+    m.targetVY = clamp(vy, -245, 245);
+    m.targetX = e.x;
+    m.targetY = e.y;
   }
-  function attack(me, f, ctx) {
-    const { foes, shoot, strike, sound, shake } = ctx;
-    const m = me,
-      x = m.x,
-      d = m.face,
-      y = m.y - (f.id === 9 ? 18 : f.id === 12 ? 53 : 34);
-    const aim = me.lock;
-    const muzzle = f.id === 6 ? 40 : f.id === 4 ? 34 : 19;
-    const lead = aim ? Math.min(0.22, abs(aim.x - x) / 780) : 0;
+  function fire(m, f, gun, shoot) {
+    const aim = m.lock,
+      d = m.face;
+    const y = m.y - gun.height;
     const launch = aim
-      ? Math.min(muzzle, Math.max(0, (aim.x - x) * d * 0.54))
-      : muzzle;
-    const ang = aim
-      ? Math.atan2(
-          aim.y - aim.h * 0.46 - y + clamp((aim.aimY || 0) * lead, -36, 36),
-          Math.max(
-            2,
-            (aim.x - x + clamp((aim.aimX || 0) * lead, -29, 29)) * d - launch,
-          ),
-        )
-      : 0;
-    function shot(speed, angle, r, type, life = 1.05) {
+      ? clamp((aim.x - m.x) * d * 0.54, 0, gun.offset)
+      : gun.offset;
+    const x = m.x + d * launch;
+    let angle = 0,
+      life = gun.type === "ray" ? 0.56 : 1.05;
+    if (aim) {
+      let dx = aim.x - x,
+        dy = aim.y - 0.46 * aim.h - y;
+      // Solve |offset + velocity * t| = speed * t. Enemy speeds above
+      // are bounded below shot speed. Limit lead for sudden reversals.
+      const vx = m.targetVX,
+        vy = m.targetVY;
+      const a = gun.speed ** 2 - vx ** 2 - vy ** 2,
+        b = dx * vx + dy * vy;
+      const t = Math.min(
+        0.4,
+        (b + Math.sqrt(b * b + a * (dx * dx + dy * dy))) / a,
+      );
+      dx += clamp(vx * t, -58, 58);
+      dy += clamp(vy * t, -54, 54);
+      angle = Math.atan2(dy, Math.max(1, dx * d));
+      life = Math.max(life, Math.hypot(dx, dy) / gun.speed + 0.04);
+    }
+    function shot(angle) {
       shoot(
-        x + d * launch,
+        x,
         y,
-        d * speed * Math.cos(angle),
-        speed * Math.sin(angle),
-        r,
+        d * gun.speed * Math.cos(angle),
+        gun.speed * Math.sin(angle),
+        gun.radius,
         f.color,
         f.damage,
         false,
-        type,
+        gun.type,
         life,
       );
     }
+    if (gun.type === "shard") shot(angle - 0.18);
+    shot(angle);
+    if (gun.type === "shard") shot(angle + 0.18);
+  }
+  function inHeight(m, f, e) {
+    return e.y - e.h <= m.y + 5 && e.y >= m.y - (f.id === 5 ? 99 : 76);
+  }
+  function assistMelee(m, f, foes) {
+    let rear = false;
+    for (const e of foes) {
+      if (unavailable(e) || !inHeight(m, f, e)) continue;
+      const dx = (e.x - m.x) * m.face;
+      if (dx >= 0 && dx <= f.reach + e.w * 0.38) return;
+      if (dx < 0 && -dx <= Math.min(52, f.reach) + e.w * 0.38) rear = true;
+    }
+    if (rear) m.face *= -1;
+  }
+  function attack(m, f, ctx) {
+    const { foes, shoot, strike, sound, shake } = ctx;
     sound(f.sfx, 0.22);
+    if (guns[f.id]) return fire(m, f, guns[f.id], shoot);
+    if (f.reach) assistMelee(m, f, foes);
+    const x = m.x,
+      d = m.face;
     switch (f.id) {
-      case 4:
-        shot(490, ang, 9, "fire");
-        break;
-      case 6:
-        for (let a of [-0.18, 0, 0.18]) shot(535, ang + a, 5, "shard");
-        break;
-      case 9:
-        shot(436, ang, 8, "shock");
-        break;
-      case 10:
-        shot(440, ang, 8, "goo");
-        break;
-      case 12:
-        shot(940, ang, 5, "ray", 0.56);
-        break;
       case 3:
       case 7:
       case 13:
@@ -95,13 +150,12 @@ window.Omni = (() => {
         }
         if (f.id === 2) m.vx = 335 * d;
         for (const e of foes) {
-          if (e.hp <= 0 || e.hidden) continue;
+          if (unavailable(e)) continue;
           const dx = (e.x - m.x) * d;
           if (
             dx > f.reach + e.w * 0.38 ||
             dx < -e.w * 0.38 - 12 ||
-            e.y - e.h > m.y + 5 ||
-            e.y < m.y - (f.id === 5 ? 99 : 76)
+            !inHeight(m, f, e)
           )
             continue;
           strike(e, f.damage, f.color);
@@ -110,29 +164,73 @@ window.Omni = (() => {
       }
     }
   }
-  function move(me, dt, ctx) {
-    const { foes, pressed, tap, forms, sound, burst, accent, strike } = ctx;
-    const m = me,
-      f = forms[m.form],
-      go = +pressed("ArrowRight", "KeyD") - pressed("ArrowLeft", "KeyA");
-    if (go && !m.swing && !m.dash && m.flash < 0.15) m.face = go;
-    m.lock = null;
-    if ([4, 6, 9, 10, 12].includes(f.id)) {
-      const origin = m.y - (f.id === 9 ? 18 : f.id === 12 ? 53 : 34);
-      const pick = (dir) =>
-        closest(foes, m.x, origin, dir, 540, 278, m.lastTarget);
-      m.lock = pick(m.face);
-      if (
-        !m.lock &&
-        (!go || ctx.strafe) &&
-        (pressed("KeyJ", "Space") || m.buffer > 0 || m.swing)
-      ) {
-        m.lock = pick(-m.face);
-        if (m.lock) m.face *= -1;
-      }
+  function dodgeReady(m) {
+    if (!m) return 1;
+    const charge = clamp(
+      1 - (m.dodgeCool || 0) / (m.dodgeRate || dodgeCooldown),
+      0,
+      1,
+    );
+    return !m.ground && m.airDodge ? Math.min(0.97, charge) : charge;
+  }
+  // Keep the legs tied to world distance, independently of the attack clock.
+  // Both worlds call this once after resolving ground, moving platforms and walls.
+  const stride = [0, 92, 105, 92, 96, 108, 100, 104, 112, 70, 96, 92, 98, 110];
+  function animate(m, f, oldX, dt) {
+    const a = (m.motion ??= {
+      phase: 0,
+      speed: 0,
+      state: "idle",
+      ground: m.ground,
+      landTime: 0,
+      impact: 0,
+    });
+    const distance = m.x - oldX;
+    const moved = abs(distance) > 0.018;
+    const rolling = m.ground && m.rolling && m.dodge > 0 && f.id === 1;
+    if (m.ground && !a.ground) {
+      a.landTime = 0.155;
+      a.impact = clamp((a.downSpeed || 0) / 485, 0.25, 1);
     }
-    m.lastTarget = m.lock;
-    for (let k of [
+    a.landTime = m.ground ? Math.max(0, a.landTime - dt) : 0;
+    a.landing = Math.sin((Math.PI * a.landTime) / 0.155) * a.impact;
+    a.downSpeed = m.vy;
+    a.ground = m.ground;
+    a.airQ = m.ground
+      ? 0
+      : m.vy < 0
+        ? clamp(1 + m.vy / f.jump, 0, 1)
+        : clamp(m.vy / 600, 0, 1);
+    a.apex = m.ground ? 0 : Math.max(0, 1 - abs(m.vy) / 245);
+    a.roll = rolling ? clamp(1 - m.dodge / rollDuration, 0, 1) : null;
+    a.reverseRoll = !!rolling && m.dodgeDirection !== m.face;
+    a.state = !m.ground
+      ? m.vy < 0
+        ? "jump"
+        : "fall"
+      : moved && !rolling
+        ? "move"
+        : "idle";
+    a.speed =
+      a.state === "move" ? clamp(abs(distance) / (dt * f.speed), 0, 1) : 0;
+    if (a.speed > 0)
+      a.phase += (distance * m.face * 2 * Math.PI) / (stride[f.id] || 96);
+    return a;
+  }
+  function cancelRoll(m) {
+    if (!m.rolling) return;
+    m.rolling = false;
+    m.dodge = 0;
+    if (m.motion) m.motion.roll = null;
+  }
+  function move(m, dt, ctx) {
+    const master = !!window.Omnitrix?.active;
+    const { foes, pressed, tap, forms, sound, burst, accent, strike } = ctx;
+    const f = forms[m.form],
+      gun = guns[f.id];
+    const go = +pressed("ArrowRight", "KeyD") - pressed("ArrowLeft", "KeyA");
+    const rush = f.id === 3 || f.id === 7 || f.id === 13;
+    for (const k of [
       "cool",
       "inv",
       "flash",
@@ -141,42 +239,106 @@ window.Omni = (() => {
       "grace",
       "jump",
       "dash",
+      "dodge",
+      "dodgeCool",
+      "dodgeBuffer",
+      "buffer",
     ])
-      m[k] = Math.max(0, m[k] - dt);
-    if (tap("ArrowUp", "KeyW", "KeyK")) m.jump = 0.156;
+      m[k] = Math.max(0, (m[k] || 0) - dt);
+    if (m.rolling && (!m.ground || !m.dodge || f.id !== 1)) cancelRoll(m);
     if (m.ground) {
-      m.grace = 0.105;
+      m.extraJump = true;
+      m.grace = 0.125;
       m.fly = 0.95;
+      m.airDodge = false;
+    } else if (m.vy < 0) m.grace = 0;
+    // Capture taps before the action checks. Short touch presses between
+    // two frames must be handled once and held input must still repeat.
+    if (tap("ArrowUp", "KeyW", "KeyK")) m.jump = 0.18;
+    if (tap("KeyJ", "Space")) m.buffer = Math.max(0.18, m.change + 0.04);
+    const usingWatch = !!window.Wrist?.active;
+    if (usingWatch) {
+      m.swing = m.dash = m.buffer = 0;
     }
-    if (m.jump && m.grace && m.flash < 0.15) {
+    const manual = !usingWatch && (pressed("KeyJ", "Space") || m.buffer > 0);
+    const auto = !!(!usingWatch && gun && ctx.autoFire);
+    if (
+      go &&
+      (!m.swing || (gun && m.fired && !manual && !auto)) &&
+      !m.dash &&
+      !m.dodge &&
+      m.flash < 0.15
+    )
+      m.face = go;
+    acquire(m, gun, ctx, manual || auto || (m.swing && !m.fired), dt);
+    if (m.jump && (m.grace || (master && m.extraJump)) && m.flash < 0.15) {
+      cancelRoll(m);
+      const second = !m.grace;
+      if (second) {
+        m.extraJump = false;
+        burst(m.x, m.y, "#cbff3b", 12, 115);
+      }
       m.ground = false;
       m.grace = m.jump = 0;
-      m.vy = -f.jump;
+      m.vy = -f.jump * (second ? 0.9 : 1);
       sound(m.form ? 1 : 0, 0.24);
       burst(m.x, m.y, accent, 5, 50);
     }
+
+    // Dodge only affects horizontal motion. It never refreshes jump or
+    // flight and never borrows the attack dash or its damage hitbox.
+    if (m.dodgeCool <= 0.14 && tap("ShiftLeft", "ShiftRight", "KeyL")) {
+      m.dodgeBuffer = Math.max(0.14, m.dash + 0.035);
+      m.dodgeDirection = go || m.face;
+    }
     if (
-      (pressed("KeyJ", "Space") || m.buffer > 0) &&
+      m.dodgeBuffer &&
+      !m.dodgeCool &&
+      !m.airDodge &&
+      m.flash < 0.15 &&
+      !m.dash
+    ) {
+      m.dodgeBuffer = 0;
+      m.rolling = f.id === 1 && m.ground;
+      if (m.rolling) {
+        m.face = m.dodgeDirection;
+        m.swing = m.cool = 0;
+        if (manual) m.buffer = rollDuration + 0.035;
+      }
+      m.dodge = m.rolling ? rollDuration : dodgeDuration;
+      m.dodgeCool = m.dodgeRate = dodgeCooldown * (master ? 0.5 : 1);
+      m.airDodge = !m.ground;
+      m.inv = Math.max(m.inv, m.rolling ? 0.34 : 0.2);
+      burst(m.x, m.y - 14, f.color, 9, 122);
+      sound(17, 0.15);
+    }
+    if (
+      (manual || (auto && m.lock)) &&
       !m.cool &&
       m.flash < 0.11 &&
-      !m.change
+      !m.change &&
+      !m.rolling &&
+      !(rush && m.dodge)
     ) {
       m.buffer = 0;
-      m.cool = m.rate = f.rate;
-      m.swing = f.rate;
+      m.cool = m.rate = m.swing = f.rate;
       m.fired = false;
+      m.autoAttack = !manual;
     }
-    if (tap("KeyJ", "Space")) m.buffer = Math.max(0.14, m.change + 0.04);
-    m.buffer = (m.buffer || 0) - dt;
-    if (m.swing && !m.fired && m.swing <= m.rate * 0.7) {
-      attack(m, f, ctx);
-      m.fired = true;
+    if (m.swing && !m.fired) {
+      if (manual) m.autoAttack = false;
+      if (m.autoAttack && (!m.lock || !auto)) {
+        m.swing = m.cool = 0;
+      } else if (m.swing <= m.rate * 0.75 && !(rush && m.dodge)) {
+        attack(m, f, ctx);
+        m.fired = true;
+      }
     }
     if (m.dash) {
       m.vx = m.face * (f.id === 7 ? 782 : 465);
       for (const e of foes) {
         if (
-          e.hp <= 0 ||
+          unavailable(e) ||
           m.hit.has(e) ||
           abs(e.x - m.x) > e.w * 0.39 + 33 ||
           e.y - e.h > m.y ||
@@ -186,10 +348,24 @@ window.Omni = (() => {
         m.hit.add(e);
         strike(e, f.damage, f.color);
       }
+    } else if (m.dodge) {
+      if (m.rolling) {
+        const progress = 1 - m.dodge / rollDuration;
+        m.vx = m.dodgeDirection * (92 + 291 * Math.sin(progress * Math.PI));
+        if (progress < 0.8)
+          burst(m.x - 9 * m.dodgeDirection, m.y - 3, "#c5dca4", 1, 35);
+      } else {
+        const q = m.dodge / dodgeDuration;
+        m.vx = m.dodgeDirection * (115 + 660 * q);
+        if (!m.swing && !m.lock) m.face = m.dodgeDirection;
+        burst(m.x - 12 * m.dodgeDirection, m.y - 22, f.color, 1, 42);
+      }
     } else if (m.flash < 0.15) {
       if (go && !m.swing && !m.lock) m.face = go;
       const v = f.speed * go;
-      m.vx += clamp(v - m.vx, -dt * 2500, dt * 2500);
+      const accel =
+        go * m.vx < 0 ? (m.ground ? 5000 : 4250) : !go ? 3700 : 2500;
+      m.vx += clamp(v - m.vx, -dt * accel, dt * accel);
     }
     m.x = clamp(m.x + m.vx * dt, ctx.left, ctx.right);
     const prior = m.y;
@@ -230,5 +406,5 @@ window.Omni = (() => {
     c.stroke();
     c.restore();
   }
-  return { move, reticle };
+  return { move, animate, cancelRoll, reticle, dodgeReady };
 })();
