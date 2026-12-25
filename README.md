@@ -16,6 +16,8 @@ Choose **Play** for the campaign or **Operation Mutant** for the mission map. Pr
 
 ## Install on Android
 
+Read the [WebView test results](#test-results-and-limitations) before installing this experimental APK.
+
 1. Use **Android 8.0 or later** with an up-to-date Android System WebView. On some devices, Chrome provides WebView.
 2. Open `Ben10-HD-v5.2-Experimental.apk` on your device. Android may warn you about installing an app from outside the store. If needed, allow your file manager to install this APK and revoke that permission afterward.
 3. Hold the device in landscape. Choose **Play** for the campaign or **Operation Mutant** for the extra missions.
@@ -159,7 +161,11 @@ python3 tests/campaign.py
 python3 tests/mutantes.py
 ```
 
-Touch tests load game files from the signed APK into Chromium and simulate gestures. The live controls test checks Ben’s roll, the Omnitrix dial and attacks during jumps. The campaign test advances stages and simulates boss damage. The Operation Mutant test uses simulated controls to collect all 18 DNA samples. Testing in Chromium does not measure performance on a physical Android device or in the Windows EXE.
+## Test results and limitations
+
+- **Android.** The signed APK installed on an Android 14 x86-64 emulator. Android reported the expected version and SHA-256. Its WebView 113 renderer crashed at startup. A separate test app showing a single static HTML heading also crashed at the same point in WebView. Gameplay on a physical Android device remains unverified. Please include your device model and Android System WebView version in any report.
+- **Windows.** Wine 12 launched the portable EXE. The campaign, jumps, live dial, alien list, transformations and full screen worked in that test. Native Windows and audio playback in Wine remain unverified.
+- **Gameplay.** All 17 movement and combat tests passed. Chromium tests exercised touch input using the APK assets, including selecting an alien while moving. The campaign test advanced through all six stages using scripted transitions and simulated boss damage. Simulated controls completed all six Operation Mutant missions and collected 18 DNA samples.
 
 ## Credits
 

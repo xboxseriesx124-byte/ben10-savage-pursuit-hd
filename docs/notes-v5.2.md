@@ -30,6 +30,12 @@ For a previous build signed with the same key, install V5.2 over it to keep your
 
 Windows and Android saves are separate. Choose **Play** for the campaign or **Operation Mutant** for the mission map. To unlock **Master Control**, finish the campaign or collect nine DNA samples across completed missions.
 
+## Test results and limitations
+
+- **Android.** The signed APK installed on an Android 14 x86-64 emulator. Android reported the expected version and SHA-256. Its WebView 113 renderer crashed at startup. A separate test app showing a single static HTML heading also crashed at the same point in WebView. Gameplay on a physical Android device remains unverified. Please include your device model and Android System WebView version in any report.
+- **Windows.** Wine 12 launched the portable EXE. The campaign, jumps, live dial, alien list, transformations and full screen worked in that test. Native Windows and audio playback in Wine remain unverified.
+- **Gameplay.** All 17 movement and combat tests passed. Chromium tests exercised touch input using the APK assets, including selecting an alien while moving. The campaign test advanced through all six stages using scripted transitions and simulated boss damage. Simulated controls completed all six Operation Mutant missions and collected 18 DNA samples.
+
 ## Help test this build
 
 Please try firing while moving backward, changing forms mid-jump and dodging a boss attack. Check that the watch’s sounds follow the effects volume and mute setting.
