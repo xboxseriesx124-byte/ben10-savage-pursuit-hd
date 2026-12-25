@@ -194,6 +194,7 @@ window.FamilyTeam = (() => {
     blue = "#8bdfff",
     ember = "#ffb667";
   const clamp = (n) => Math.min(1, Math.max(0, n));
+  const kitFlight = 0.52;
   function start(m, index, mutant = false, floor = 0) {
     const bossRoom = !mutant && (index === 1 || index === 4);
     m.team = {
@@ -212,6 +213,7 @@ window.FamilyTeam = (() => {
       kit: 0,
       delay: 2.15,
     };
+    window.Companions?.start(m.team);
   }
   function say(a, line, tag = "FIELD COMMS", duration = 4.25) {
     const [who, one, two] = line;
@@ -232,7 +234,7 @@ window.FamilyTeam = (() => {
     Frontier.sound(3, 0.25);
     return true;
   }
-  function step(m, dt, progress, arena, burst) {
+  function step(m, dt, progress, arena, burst, ctx) {
     const a = m.team;
     if (!a || m.hp <= 0) return;
     a.time += dt;
@@ -249,7 +251,7 @@ window.FamilyTeam = (() => {
     if (!a.delivered && m.hp <= 30 && !a.shield) {
       a.delivered = true;
       a.kit = 1;
-      a.throwDir = m.x < positions(a)[0] ? -1 : 1;
+      a.throwDir = m.x < (a.allies?.[1]?.x ?? m.x) ? -1 : 1;
       say(
         a,
         ["max", "Catch, kiddo!", "That should keep you on your feet."],
@@ -257,6 +259,20 @@ window.FamilyTeam = (() => {
         3.1,
       );
       // Damage protection ends on delivery, independently of dodge recovery.
+    }
+    if (ctx) Companions.step(m, dt, { ...ctx, mutant: a.mutant, burst });
+    // Snapshot Max's throwing hand only once, after this tick's movement.
+    // The kit keeps its release point even if he changes direction or jumps.
+    if (a.kit > 0 && a.kit <= kitFlight && !a.kitOrigin) {
+      const max = a.allies?.[1];
+      const nearby =
+        max &&
+        !max.regroup &&
+        Math.abs(m.x - max.x) < 325 &&
+        Math.abs(m.y - max.y) < 155;
+      a.kitOrigin = nearby
+        ? { x: max.x + 43 * a.throwDir, y: max.y - 66 }
+        : { x: m.x - 48 * a.throwDir, y: m.y - 82 };
     }
     if (a.call) {
       if (!Wrist.active) a.call.age += dt;
@@ -330,54 +346,72 @@ window.FamilyTeam = (() => {
     }
     c.restore();
   }
-  function actor(c, a, who, x, y, facing = 1) {
+  function actor(c, a, who, x, y, facing = 1, b = null) {
     const talk = a.call?.who === who;
     const act =
       who === "max"
         ? a.kit > 0
-          ? (1 - a.kit) / 0.96
+          ? (1 - a.kit) / (2 * (1 - kitFlight))
           : 0
         : a.shield > 0
           ? clamp((2.8 - a.shield) / 1.05)
-          : talk
+          : talk && !b
             ? clamp((a.call.age - 0.28) / 1.5)
             : 0;
     c.save();
     c.translate(x, y);
     c.scale(facing, 1);
-    c.fillStyle = "#09182e61";
-    c.beginPath();
-    c.ellipse(0, 0, who === "max" ? 23 : 15, 3, 0, 0, Math.PI * 2);
-    c.fill();
+    if (!b || b.ground) {
+      c.fillStyle = "#09182e61";
+      c.beginPath();
+      c.ellipse(0, 0, who === "max" ? 23 : 15, 3, 0, 0, Math.PI * 2);
+      c.fill();
+    }
     paintFamilyFull(
       c,
       who,
       a.time,
       talk && a.call.age < a.call.duration - 0.35,
       act,
+      b?.motion,
     );
     if (who === "gwen" && act > 0.46 && act < 0.75 && a.shield > 0)
       spark(c, 24, -43, 7 * Math.sin((Math.PI * (act - 0.46)) / 0.29));
     c.restore();
   }
-  function positions(a) {
-    // Leave the lower left clear for the touchscreen Omnitrix and swap button.
-    if (window.TouchPad?.enabled) return a.mutant ? [237, 157] : [245, 168];
-    return a.mutant ? [29, 138] : [38, 164];
-  }
   function field(c, m, left) {
-    const a = m.team;
-    if (!a || a.bossRoom || left > 306) return;
-    const [max, gwen] = positions(a);
-    actor(
-      c,
-      a,
-      "max",
-      max,
-      a.floor - 1,
-      a.kit > 0 ? a.throwDir : m.x < max ? -1 : 1,
-    );
-    actor(c, a, "gwen", gwen, a.floor - 1, m.x < gwen ? -1 : 1);
+    const t = m.team;
+    if (!t?.allies) return;
+    for (const b of t.allies) {
+      if (b.x == null || b.regroup || b.x < left - 78 || b.x > left + 845)
+        continue;
+      c.save();
+      if (b.appear > 0) c.globalAlpha *= clamp(1 - b.appear / 0.26);
+      if (Math.abs(b.x - m.x) < 33 && Math.abs(b.y - m.y) < 60)
+        c.globalAlpha *= 0.62;
+      actor(c, t, b.who, b.x, b.y - 1, b.face, b);
+      c.restore();
+    }
+    for (const p of t.bolts) {
+      c.save();
+      c.translate(p.x, p.y);
+      c.rotate(Math.atan2(p.vy, p.vx));
+      const color = p.b.color;
+      c.lineCap = "round";
+      for (const w of [8, 4, 1.6]) {
+        c.strokeStyle = w === 8 ? color + "55" : w === 4 ? color : "#fffce9";
+        c.beginPath();
+        c.moveTo(-Math.min(p.age * 530, p.g ? 15 : 23), 0);
+        c.lineTo(2, 0);
+        c.lineWidth = w;
+        c.stroke();
+      }
+      if (p.g) {
+        ring(c, 0, 0, 6 + Math.sin(p.age * 25), color, 1.4);
+        spark(c, 0, 0, 5);
+      }
+      c.restore();
+    }
   }
   function effects(c, m, left, size) {
     const a = m.team;
@@ -388,21 +422,23 @@ window.FamilyTeam = (() => {
     if (a.shield) {
       const q = 2.8 - a.shield,
         r = Math.max(30, size.height * 0.65) * (0.95 + 0.05 * Math.sin(q * 8));
-      const g = positions(a)[1];
+      const gw = a.allies?.[0],
+        g = gw?.x;
       if (
-        !a.bossRoom &&
+        gw &&
+        !gw.regroup &&
         left < g + 35 &&
         q > 0.48 &&
         q < 0.77 &&
         Math.abs(g - x) < 245 &&
-        Math.abs(m.y - a.floor) < 110
+        Math.abs(m.y - gw.y) < 110
       ) {
         const follow = (q - 0.48) / 0.29;
         const origin = g + (x < g ? -24 : 24);
         spark(
           c,
           origin + (x - origin) * follow,
-          (a.floor - 44) * (1 - follow) +
+          (gw.y - 44) * (1 - follow) +
             y * follow -
             11 * Math.sin(follow * Math.PI),
           6,
@@ -421,13 +457,9 @@ window.FamilyTeam = (() => {
         const angle = (i * Math.PI) / 2 + q * 2.2;
         spark(c, x + Math.cos(angle) * r, y + Math.sin(angle) * r, 3.4);
       }
-    } else if (a.kit <= 0.52) {
-      const q = 1 - a.kit / 0.52,
-        home = positions(a)[0];
-      const atBase =
-        !a.bossRoom && left < home + 44 && Math.abs(m.y - a.floor) < 106;
-      const sx = atBase ? home + 43 * a.throwDir : x - 48,
-        sy = atBase ? a.floor - 66 : y - 54;
+    } else if (a.kit <= kitFlight && a.kitOrigin) {
+      const q = 1 - a.kit / kitFlight,
+        { x: sx, y: sy } = a.kitOrigin;
       c.translate(
         sx + (x - sx) * q,
         sy + (y - sy) * q - 29 * Math.sin(q * Math.PI),
@@ -503,24 +535,51 @@ window.FamilyTeam = (() => {
     const width = a.mutant ? 768 : 600,
       w = a.mutant ? 356 : 316;
     const y = a.bossRoom ? 77 : a.mutant ? 69 : 57;
-    const danger = sy < y + 135;
-    const x = danger
-      ? sx < width * 0.5
-        ? width - w - 11
-        : 11
-      : (width - w) * 0.5;
+    const scale = a.mutant ? 1.12 : 1;
+    // Project the allies using the same camera offset as Ben. Include the
+    // extra reach of arms and hair, and give Ben priority when both edges fill.
+    const center = (width - w) * 0.5,
+      right = width - w - 11;
+    const risk = (left) => {
+      const overlap = (x, feet, r, h) =>
+        clamp((Math.min(x - left, left + w - x) + r) / 16) *
+        clamp(Math.min(feet - y + 10, y + 56 * scale + h - feet) / 16);
+      let score = 3 * overlap(sx, sy, 46, 90);
+      for (const b of a.allies || []) {
+        if (b.x == null || b.regroup) continue;
+        score += overlap(
+          sx + b.x - m.x,
+          sy + b.y - m.y,
+          b.half + 32,
+          b.height + 18,
+        );
+      }
+      return score;
+    };
+    let x = center,
+      blocked = risk(center);
+    if (blocked > 0) {
+      const leftRisk = risk(11),
+        rightRisk = risk(right);
+      const preferLeft =
+        leftRisk === rightRisk ? sx > width * 0.5 : leftRisk < rightRisk;
+      if (Math.min(leftRisk, rightRisk) <= blocked) {
+        x = preferLeft ? 11 : right;
+        blocked = preferLeft ? leftRisk : rightRisk;
+      }
+    }
     c.save();
-    c.globalAlpha = clamp(Math.min(d.age, d.duration - d.age) * 7);
-    if (danger && sx > x - 29 && sx < x + w + 29) c.globalAlpha *= 0.16;
+    const fade = clamp(Math.min(d.age, d.duration - d.age) * 7);
+    c.globalAlpha *= fade * (1 - 0.86 * clamp(blocked));
     card(
       c,
       a,
       d,
       x,
-      y - 5 * (1 - c.globalAlpha),
+      y - 5 * (1 - fade),
       w,
-      a.mutant ? 1.12 : 1,
-      a.bossRoom || m.x - sx > positions(a)[d.who === "gwen" ? 1 : 0] - 18,
+      scale,
+      !a.allies || a.allies[d.who === "gwen" ? 0 : 1].regroup > 0,
     );
     c.restore();
   }

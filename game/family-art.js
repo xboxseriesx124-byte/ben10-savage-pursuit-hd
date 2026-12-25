@@ -12,8 +12,45 @@
   const { sin, cos, abs, PI, min, max } = Math;
   const cache = new Map();
 
-  function paint(c, who, t = 0, talking = false, full = false, action = 0) {
-    action = min(1,max(0,action));
+  const unit = x => min(1,max(0,x));
+  const mix = (a,b,t) => a+(b-a)*t;
+  const smooth = t => unit(t)**2*(3-2*unit(t));
+
+  // Locomotion comes from the actor's own step clock. The torso pivots
+  // around the hips, so the gun and the palms follow the same body motion.
+  function frame(isMax,m,action=0) {
+    const phase = m?.phase || 0, jump = +(m?.state==="jump"),
+      fall = +(m?.state==="fall"), land=unit(m?.landing || 0),
+      run = m?.state==="move" ? unit(m.speed ?? 1) : 0,
+      attack = action ? 0 : unit(m?.attack || 0),
+      reach = smooth(attack/.39)*smooth((1-attack)/.26),
+      recoil = smooth((attack-.5)/.075)*smooth((.76-attack)/.185),
+      aim = m?.aim || 0, height = isMax ? 368 : 327,
+      scale = (isMax ? 84 : 62)/(height-4),
+      hip = isMax ? 221 : 178,
+      lean = action ? 0 : run*(isMax ? .13 : .19)+.12*jump-.058*fall+.19*land-.075*recoil,
+      bob = action ? 0 : run*(3+5*cos(phase*2))+land*26-4*jump+2*fall,
+      stride = sin(phase)*run,
+      active = !!(run || jump || fall || land || attack);
+    return {height,scale,hip,lean,bob,phase,jump,fall,land,run,attack,reach,recoil,aim,stride,active};
+  }
+  // The world draws the projectile independently. Derive the release
+  // socket from the exact same shoulder, elbow and barrel as the rig.
+  window.familyMuzzle = (who,motion) => {
+    const max = who==="max",
+      {scale,hip,bob,lean,height,aim}=frame(max,{...motion,attack:.5});
+    const x=(max?103:76)-55, y=105-hip,
+      first = max ? 66 : 50, second = max ? 54 : 50,
+      offset = max ? .15 : .12, bend = max ? -.1 : -.12,
+      tip = max ? 85 : 24, rise = max ? -19 : 0;
+    return {
+      x: scale*(x*cos(lean)-y*sin(lean)+first*cos(aim+offset)+second*cos(aim+bend)+tip*cos(aim)-rise*sin(aim)),
+      y: scale*(hip+bob-height+x*sin(lean)+y*cos(lean)+first*sin(aim+offset)+second*sin(aim+bend)+tip*sin(aim)+rise*cos(aim))
+    };
+  };
+
+  function paint(c, who, t = 0, talking = false, full = false, action = 0, motion = null) {
+    action = action>0 && action<1 ? action : 0;
     if (who !== "gwen" && who !== "max") return;
     const isMax = who === "max", thick = full ? 4.7 : 2.65,
       time = t + (isMax ? 0.8 : 0),
@@ -24,6 +61,8 @@
       raise = talk * (.56 + .44 * sin(5*time)),
       gaze = sin(2*time) > .72 && !talk ? -1.1 : 0;
 
+    const move=frame(isMax,motion,action), animated=full && move.active,
+      swinging=animated && !action;
     function path(d) {
       if (!cache.has(d)) cache.set(d, new Path2D(d));
       return cache.get(d);
@@ -139,6 +178,88 @@
       line("M33 33.5L41 31",1.1,sky);
     }
 
+    // Compute each ankle first, then solve an equal-length knee chain.
+    // The planted foot travels backwards; the returning heel folds up.
+    function leg(near) {
+      const {phase,run,jump,fall,land,hip,bob,height}=move;
+      const p = phase+(near?0:PI), side = near ? -1 : 1;
+      const contact = smooth((.49-cos(p))/.87),
+        heel = contact*(.66+.34*sin(p)),
+        hipX = 55+side*(isMax?30:14)*(1-.61*run),
+        hipY = hip+bob,
+        rest = 55+side*(isMax?41:29),
+        plant = hipX - (isMax?68:70)*sin(p) - 22*heel,
+        angle = run*contact*(.43+.57*sin(p)) +
+            (near ? .85 : .06)*jump + (near ? .49 : -.12)*fall,
+        sole = isMax ? 34 : 25,
+        x = mix(rest,plant,run) + side*14*land +
+          (near?-39:19)*jump + (near?-22:12)*fall + 4*side*(jump+fall)*sin(6*time),
+        // A tilted shoe is supported by its toe or heel, not the ankle.
+        toe = max(0,(isMax?58:35)*sin(angle),-(isMax?28:18)*sin(angle)),
+        y = height-sole - max(run*heel*(isMax?60:71),toe*run-sole*(1-cos(angle))) -
+          (near?54:64)*jump - (near?35:21)*fall - 4*(jump+fall)*cos(6*time),
+        dx=x-hipX, dy=y-hipY,
+        len=Math.hypot(dx,dy),
+        long=isMax?64:66, bend=Math.acos(min(1,len/(2*long))),
+        dir=Math.atan2(dy,dx), a=dir-bend, b=dir+bend,
+        size=max(1,len/(2*long));
+      pivot(x,y,angle);
+      if(isMax) {
+        shape("M-25 -10L23 -13L33 3Q62 5 60 21L58 31L-28 31L-31 17Z",near?"#7b3736":"#572431");
+        fill("M-26 9L-7 16L23 -5L32 3L9 23L-26 20Z","#351c2b");
+        fill("M27 16L42 7Q54 9 56 17Z","#bd6550");
+        fill("M-28 19L58 21L56 30L-26 30Z",ink);
+        line("M-22 24L53 26",1.8,"#a2584f");
+      } else {
+        shape("M-12 -15L9 -14L13 4L-11 4Z",near?skin:peach);
+        shape("M-15 -8L-3 -5L12 -10L20 1Q40 4 38 18L34 23L-19 23L-20 16Z",near?blue:sea);
+        fill("M-16 8L-1 10L17 0L29 4L15 7L6 14L-16 14Z",white);
+        fill("M-17 15L35 14L34 21L-17 21Z",white);
+        line("M-17 15L35 14M9 0L16 -3",2,ink);
+      }
+      back();
+      const cloth=isMax?(near?denim:"#273253"):(near?white:"#d0daee"),
+        shade=isMax?navy:(near?mauve:"#838bb4"),
+        thigh=isMax?"M-11 -34L65 -29Q93 -26 93 1Q92 28 65 28L4 35Q-22 35 -13 6Z":"M-7 -18L65 -16Q82 -14 82 0Q80 17 65 17L4 18Q-13 17 -8 2Z",
+        shin=isMax?"M0 -29L35 -28L42 -24L57 -29L62 29L42 31L36 27L0 28Q-27 28 -27 0Q-26 -29 0 -29Z":"M0 -16L34 -17L40 15L1 17Q-17 16 -17 0Q-16 -16 0 -16Z";
+      pivot(hipX,hipY,a,size,1);
+      shape(thigh,cloth);
+      pivot(long,0,b-a);
+      if (!isMax) shape("M29 -13L62 -10L64 10L31 12Z",near?skin:peach);
+      shape(shin,cloth);
+      back();
+      fill(thigh,cloth);
+      fill(isMax?"M0 0L28 17L73 14L63 27L3 33L-9 23L-9 -17Z":"M0 4L41 9L67 4L71 14L4 16L-6 10L-4 -14Z",shade);
+      pivot(long,0,b-a);
+      fill(shin,cloth);
+      if(isMax) {
+        fill("M-23 7L-4 14L28 15L39 8L37 18L58 15L59 27L42 28L36 24L0 26Q-19 26 -23 7Z",shade);
+        fill("M1 -26L28 -25L31 -20L13 -18Z",steel);
+        line("M54 -26L56 26M-8 -17L6 -10L3 -20",2.1,navy);
+      } else {
+        fill("M-14 3L0 8L35 5L37 14L4 15Q-12 15 -14 3Z",shade);
+        line("M28 -15L32 15",2.3,sea);
+      }
+      back();
+      back();
+    }
+    function articulatedLegs() {
+      pivot(55,move.hip+move.bob);
+      shape(isMax?"M-58 -16L53 -16L45 16L14 28L-47 12Z":"M-23 -13L23 -12L19 11L2 20L-18 11Z",isMax?navy:mauve);
+      back();
+      leg(false);
+      leg(true);
+      pivot(55,move.hip+move.bob);
+      if(isMax) {
+        fill("M-42 -19L41 -16L41 4L10 17L-34 11Z",denim);
+        line("M21 2L22 10L13 13",2.1,navy);
+      } else {
+        fill("M-20 -12L21 -11L18 6L1 12L-19 6Z",white);
+        line("M11 1L11 6L7 8",1.5,mauve);
+      }
+      back();
+    }
+
     function gwenLegs() {
       shape("M60 244L88 244L95 304L73 308Z",peach);
       fill("M76 271L89 269L93 300L81 299Z",skin);
@@ -173,6 +294,7 @@
       fill(cat,sea);
       fill("M54 119L64 122Q59 128 54 119ZM68 122L77 118Q74 127 68 122Z",white);
       line("M59 120L59 124M73 119L73 124",1.55,ink);
+      if (swinging) return gwenPoint(true);
       if (full) {
         shape("M4 137L22 144L36 158L48 158L56 163L53 168L45 165L49 176L43 182L30 180L-2 154Z",skin);
         fill("M1 146L34 174L46 174L42 180L32 178L1 153Z",peach);
@@ -265,6 +387,7 @@
       fill("M21 76L38 88L59 110L36 98L36 103L18 87Z",scarlet);
       shape("M87 76L99 87L102 103L90 99L75 125L84 89Z",red);
       fill("M89 82L98 97L89 94L82 105Z",scarlet);
+      if (swinging) return maxThrow(true);
       if (full) {
         pivot(0,123,.032*breath);
         c.translate(0,-123);
@@ -294,22 +417,80 @@
       const f = (action-start)/(end-start), smooth = f*f*(3-2*f);
       return [a1+(a2-a1)*smooth,b1+(b2-b1)*smooth];
     }
-    function gwenPoint() {
-      const [a,b] = pose([
+    function armAngles(near) {
+      const {aim,lean,reach,recoil,attack,run,stride,jump,fall,land}=move;
+      const winding = sin(PI*min(1,attack/.44)), swing=(near?1:-1)*stride;
+      let a=near?1.93:1.09,b=near?1.36:1.48;
+      a=mix(a,1.83-.91*swing,run);
+      b=mix(b,.51-.94*swing,run);
+      if(jump) {a=near?2.67:.88;b=near?1.88:-.79;}
+      if(fall) {a=near?2.96:.41;b=near?2.46:.06;}
+      if(jump || fall) b+=.11*sin(time*6.1)*(near?-1:1);
+      a=mix(a,near?2.52:.59,land);
+      b=mix(b,near?1.9:.12,land);
+      if(near) {
+        a=mix(a,2.22+.12*swing,.84*reach);
+        b=mix(b,.77-.1*swing,.90*reach);
+      } else {
+        a=mix(a,aim-lean+(isMax ? .15 : .12)+.43*recoil+.64*winding,reach);
+        b=mix(b,aim-lean-(isMax ? .1 : .12)-.54*recoil-.64*winding,reach);
+      }
+      return [a,b,near?b:mix(b,aim-lean-.12*recoil,reach)];
+    }
+
+    function castHand() {
+      shape("M-9 -8L0 -12L9 -25Q16 -26 15 -19L11 -11L19 -20Q27 -23 25 -15L19 -5L24 -9Q31 -7 27 -1L20 9L6 14L-7 10Z",skin,3.3);
+      fill("M-7 6L8 6L19 -1L23 -1L18 8L6 12L-7 9Z",peach);
+      line("M8 -7L12 -10M14 2L20 -5M19 6L23 2",1.7,rust);
+      const r=6+3*move.reach+sin(time*17);
+      dot(24,0,r*1.5,r*1.5,"#37c5ff68");
+      dot(24,0,r,r,"#5ffbff");
+      dot(24,0,r*.53,r*.53,white);
+    }
+    function blaster() {
+      // The fingers wrap over the grip, the index stays inside the guard.
+      shape("M2 -13L10 -17L29 -7L22 17L3 18Z",navy,3.8);
+      shape("M7 -13L37 -13L33 4L21 7L13 2Z",denim,3);
+      fill("M20 -9L33 -9L30 1L21 2Z",ink);
+      shape("M-8 -12Q1 -18 12 -11L28 -9L33 -5L30 -1L23 -2L23 12L16 17L6 16L-8 11Z",skin,3.6);
+      fill("M-6 6L15 10L21 5L21 11L15 15L5 14L-6 11Z",peach);
+      line("M21 -3L14 -4M23 3L14 2M22 9L13 7",2,rust);
+      shape("M-5 -31L11 -36L38 -34L47 -28L79 -27L83 -23L83 -12L60 -11L50 -6L8 -8L-9 -18Z","#455471");
+      fill("M-4 -18L12 -18L24 -23L49 -23L46 -10L10 -10Z",navy);
+      fill("M-4 -29L13 -33L37 -31L43 -25L18 -27L13 -23L-3 -22Z","#baddf7");
+      shape("M45 -31L65 -31L71 -26L66 -10L47 -10L41 -15Z","#fd762a",3.4);
+      fill("M46 -28L64 -28L66 -24L45 -23Z","#ffc544");
+      line("M53 -21L51 -14M60 -21L58 -14",2.6,wine);
+      line("M8 -15L17 -15L24 -20L36 -19",3.3,"#ff9642");
+      shape("M76 -27H85V-11H76Z",steel,3);
+      fill("M81 -22H86V-16H81Z","#ffd85f");
+    }
+
+    function gwenPoint(near=false) {
+      const casting = swinging && !near && move.attack>.16 && move.attack<.86;
+      const [a,b,wrist] = swinging ? armAngles(near) : pose([
         [0, .76+.035*breath, 2.75+.035*breath], [.16, 1.11, 1.03], [.34, .54, -.67],
         [.5, .09, -.14], [.73, .09, -.14], [.88, .92, .42], [1, .76+.035*breath, 2.75+.035*breath]
       ]);
-      pivot(76,105,a);
+      pivot(near?31:76,105,a);
       // Palm, extended finger and curled knuckles.
       pivot(50,0,b-a);
-      const point = action > .24 && action < .87;
-      shape(point ?
-          "M-6 -10L38 -7L50 -12L60 -12L60 -8L52 -5L70 -6Q77 -6 76 0L71 2L58 3L55 13L40 14L33 8L-8 11Z" :
-          "M-6 -10L38 -7L45 -13L59 -10L64 3L55 13L40 14L33 8L-8 11Z",skin);
-      fill("M-3 3L34 4L40 10L53 9L53 11L42 12L33 7L-4 8Z",peach);
-      line("M46 2L57 3M46 7L56 8",1.85,rust);
+      if (casting) {
+        shape("M-6 -10L49 -8L51 10L-7 11Z",skin);
+        fill("M-6 3L49 5L49 9L-6 10Z",peach);
+        pivot(50,0,wrist-b);
+        castHand();
+        back();
+      } else {
+        const point = action > .24 && action < .87;
+        shape(point ?
+            "M-6 -10L38 -7L50 -12L60 -12L60 -8L52 -5L70 -6Q77 -6 76 0L71 2L58 3L55 13L40 14L33 8L-8 11Z" :
+            "M-6 -10L38 -7L45 -13L59 -10L64 3L55 13L40 14L33 8L-8 11Z",skin);
+        fill("M-3 3L34 4L40 10L53 9L53 11L42 12L33 7L-4 8Z",peach);
+        line("M46 2L57 3M46 7L56 8",1.85,rust);
+      }
       back();
-      shape("M-10 -6Q-6 -16 10 -15L53 -12L53 13L6 17L-11 11Z",blue);
+      shape("M-11 -6Q-6 -16 10 -15L53 -12L53 13L6 17Q-16 15 -11 -6Z",blue);
       fill("M1 9L20 8L45 4L36 10L51 6L51 11L6 15Z",sea);
       fill("M-3 -10L12 -13L44 -11L10 -7Z",sky);
       line("M46 -11L46 11",2,ink);
@@ -318,20 +499,24 @@
 
     // Keep a single continuous skin outline across the two bones. The upper
     // arm extends below the shirt cuff so the elbow stays visible when bent.
-    function maxThrow() {
+    function maxThrow(near=false) {
       const idle = .045 * breath;
-      const [a,b] = pose([
-        [0,1.04+idle,1.44+idle],[.12,.94,.5],[.3,.36,-1.08],
-        [.405,-.13,-1.15],[.5,-.03,-.09],[.62,.28,.36],
-        [.84,.97,1.18],[1,1.04+idle,1.44+idle]
-      ]);
-      const [wrist] = pose([
-        [0,1.35+idle,0],[.12,.34,0],[.32,-.24,0],[.41,-.23,0],
-        [.5,0,0],[.68,.56,0],[.84,1.13,0],[1,1.35+idle,0]
-      ]);
+      let a,b,wrist;
+      if (swinging) [a,b,wrist] = armAngles(near);
+      else {
+        [a,b] = pose([
+          [0,1.04+idle,1.44+idle],[.12,.94,.5],[.3,.36,-1.08],
+          [.405,-.13,-1.15],[.5,-.03,-.09],[.62,.28,.36],
+          [.84,.97,1.18],[1,1.04+idle,1.44+idle]
+        ]);
+        [wrist] = pose([
+          [0,1.35+idle,0],[.12,.34,0],[.32,-.24,0],[.41,-.23,0],
+          [.5,0,0],[.68,.56,0],[.84,1.13,0],[1,1.35+idle,0]
+        ]);
+      }
       const upper = "M25 -22L67 -18Q84 -17 84 0Q84 18 66 18L25 22Z",
         fore = "M0 -18Q16 -20 30 -16L54 -12L57 12L23 18L0 18Q-18 17 -18 0Q-18 -16 0 -18Z";
-      pivot(103,105,a);
+      pivot(near?3:103,105,a);
       shape(upper, skin);
       pivot(66,0,b-a);
       shape(fore, skin);
@@ -344,7 +529,8 @@
       fill("M3 -16Q15 -18 33 -13L12 -10Z",gold);
       if (a-b > .42) line("M6 -17L12 -9M4 -12L7 -8",1.5,rust);
       pivot(54,0,wrist-b);
-      if (action > 0 && action < .5) {
+      if (swinging && !near && move.attack>.09 && move.attack<.94) blaster();
+      else if (action > 0 && action < .5) {
         // Open palm under the case, knuckles behind, thumb in front.
         shape("M-9 -10Q-3 -14 3 -12L17 -6L32 -8L43 -14Q51 -13 48 -5L42 6L30 13L12 15L2 12L-9 11",skin);
         fill("M-10 7L12 10L35 5L47 -5L40 5L29 11L13 13L-8 10Z",peach);
@@ -385,7 +571,14 @@
       const height = isMax ? 368 : 327, scale = (isMax ? 84 : 62)/(height-4);
       c.scale(scale,scale);
       c.translate(-55,-height);
-      if (isMax) maxLegs();
+      if (animated) {
+        if (move.run || move.jump || move.fall || move.land) articulatedLegs();
+        else if (isMax) maxLegs();
+        else gwenLegs();
+        c.translate(55,move.hip+move.bob);
+        c.rotate(move.lean);
+        c.translate(-55,-move.hip);
+      } else if (isMax) maxLegs();
       else gwenLegs();
     } else {
       c.beginPath();
@@ -398,10 +591,10 @@
       }
     }
 
-    c.translate(0,breath*(full ? 1.5 : .6));
+    if (!animated) c.translate(0,breath*(full ? 1.5 : .6));
     if (isMax) maxBody();
     else gwenBody();
-    const tilt = sin(action * PI) * (isMax ? .068 : -.1);
+    const tilt = sin(action * PI) * (isMax ? .068 : -.1) - move.lean*.62 + move.reach*move.aim*.25 + .04*move.land;
     pivot(54,77+breath*.75+raise*.65,tilt+.015*sin(time*2.3)+.032*raise);
     c.translate(-54,-77);
     if (isMax) maxHead();
@@ -410,5 +603,5 @@
     back();
   }
   window.paintFamily = (ctx,who,t,talking) => paint(ctx,who,t,talking,false);
-  window.paintFamilyFull = (ctx,who,t,talking,action) => paint(ctx,who,t,talking,true,action);
+  window.paintFamilyFull = (ctx,who,t,talking,action=0,motion=null) => paint(ctx,who,t,talking,true,action,motion);
 })();

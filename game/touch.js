@@ -103,6 +103,7 @@ window.TouchPad = (() => {
         invalidate();
       }
       const model = mode === "story" ? ClassicForms : Frontier;
+      panel.classList.toggle("finishing", !!model.finishing);
       const dodgeButton = buttons.get("dodge");
       if (dodgeButton.classList.contains("roll") !== model.canRoll) {
         dodgeButton.classList.toggle("roll", model.canRoll);

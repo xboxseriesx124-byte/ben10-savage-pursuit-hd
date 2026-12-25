@@ -1042,5 +1042,12 @@ window.Tactics = (function (P) {
       hurt: m.hurtAt == null ? 0 : Math.max(0, 1 - (G.TIMER - m.hurtAt) / 250),
     };
   }
-  return { tick, recovering, expression, bossExpression };
+  function warning(ref) {
+    const m = minds.get(ref) || minds.get(ref?.action);
+    return (
+      !!m &&
+      (!!m.cue || m.stage === "warn" || m.stage === "attack" || m.dest != null)
+    );
+  }
+  return { tick, recovering, expression, bossExpression, warning };
 })(TProject);

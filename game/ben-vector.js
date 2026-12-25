@@ -63,6 +63,10 @@
     recoil,
     punch,
     brace,
+    strike,
+    follow,
+    recover,
+    blend,
     activate,
     press,
     win,
@@ -430,6 +434,22 @@
     ax += apex * (near ? -2.75 : 1.2);
     ay -= apex * (near ? 4.5 : 3.2);
     ay -= defeat * (near ? 1.96 : 2.41);
+    // Pivot on the rear toe without sliding a planted foot. Running strides
+    // stay anchored to distance and the dive only tucks airborne legs.
+    if (strike === "dive" && air) {
+      const sweep = punch + 0.24 * follow;
+      ax -= (near ? 9.4 : 11.6) * sweep;
+      ay -= (near ? 7.6 : 0.87) * sweep;
+      heel += (near ? 0.24 : 0.48) * punch;
+    } else if (strike && near && !air) {
+      const pivot =
+        (1 - run) *
+        (strike === "rise" ? 0.51 : strike === "cross" ? 0.38 : 0.14) *
+        punch;
+      ax += 8.59 * (1 - cos(pivot)) + 3.55 * sin(pivot);
+      ay += 3.55 * (1 - cos(pivot)) - 8.59 * sin(pivot);
+      heel += pivot;
+    }
     ax = mix(ax, near ? 2 : 16, grab);
     ax = mix(ax, near ? 18 : 25, defeat);
     let kx = mix(
@@ -454,6 +474,12 @@
         near ? -13 : -7.5,
         defeat,
       );
+    if (strike && !air) {
+      const bend =
+        (1 - run) * (brace * (strike === "rise" ? 4.4 : 2.66) + recover * 1.65);
+      kx += bend;
+      ky -= bend * 0.26;
+    }
     if (tuck) {
       ax = mix(ax, near ? -5 : 0.75, tuck);
       ay = mix(ay, near ? -5.4 : -7.3, tuck);
@@ -822,23 +848,100 @@
     c.stroke(skinPath);
     end();
   }
+  // Angles are measured from the direction Ben faces. We animate the
+  // upper arm and forearm separately, keeping both links at full length
+  // through the arc instead of interpolating two wrist positions.
+  function strikeArm(near, sx, sy, ex, ey, wx, wy, r) {
+    const lead = near === (strike === "cross" || strike === "dive");
+    const aim = alert ? 0.29 * lookY : 0;
+    let upper = near ? 1.94 : 1.3,
+      lower = near ? -0.48 : -0.96;
+    if (lead) {
+      switch (strike) {
+        case "jab":
+          upper += 0.53 * brace;
+          lower += 0.44 * brace;
+          upper = mix(upper, 0.13 + aim + 0.13 * follow, punch);
+          lower = mix(lower, -0.19 + aim + 0.06 * follow, punch);
+          break;
+        case "cross":
+          upper += 0.64 * brace;
+          lower += 0.51 * brace;
+          upper = mix(upper, 0.22 + aim + 0.06 * follow, punch);
+          lower = mix(lower, -0.075 + aim + 0.17 * follow, punch);
+          break;
+        case "rise":
+          upper += 0.45 * brace;
+          lower += 1.18 * brace;
+          upper = mix(upper, -0.025 + 0.5 * aim - 0.75 * follow, punch);
+          lower = mix(lower, -1.11 + 0.58 * aim - 0.49 * follow, punch);
+          break;
+        case "dive":
+          upper += 0.85 * brace;
+          lower += 0.93 * brace;
+          upper = mix(upper, 0.77 + 0.43 * aim + 0.15 * follow, punch);
+          lower = mix(lower, 0.62 + 0.43 * aim + 0.16 * follow, punch);
+          break;
+      }
+      upper += 0.31 * recover;
+      lower += 0.26 * recover;
+    } else if (strike === "dive") {
+      // The watch arm trails back as a counterweight.
+      upper = mix(upper, 3.46, punch);
+      lower = mix(lower, -2.47, punch);
+    } else if (strike === "rise") {
+      upper += 0.49 * punch;
+      lower += 0.44 * punch;
+    } else if (near) {
+      upper -= 0.22 * punch;
+      lower -= 0.19 * punch;
+    } else {
+      upper += 0.36 * punch;
+      lower += 0.46 * punch;
+    }
+    // Keep the same direction of rotation while the runner changes stride.
+    // The rear arm crosses the negative X axis as Ben drops from a jump.
+    const turn = (a, b) => mix(near && a < -PI / 2 ? a + 2 * PI : a, b, blend);
+    const armAngle = turn(atan2(ey - sy, ex - sx), upper);
+    const foreAngle = turn(atan2(wy - ey, wx - ex), lower);
+    const armLength = mix(
+      hypot(ex - sx, ey - sy),
+      11.77 + (lead ? 1.16 * punch : 0),
+      blend,
+    );
+    const foreLength = mix(
+      hypot(wx - ex, wy - ey),
+      11.53 + (lead ? 0.72 * punch : 0),
+      blend,
+    );
+    const elbowX = sx + cos(armAngle) * armLength,
+      elbowY = sy + sin(armAngle) * armLength;
+    const wristX = elbowX + cos(foreAngle) * foreLength,
+      wristY = elbowY + sin(foreAngle) * foreLength;
+    if (lead && p > 0.21 && p < 0.55) {
+      const speed = ease(0.21, 0.31, p) * (1 - ease(0.36, 0.55, p));
+      part(wristX, wristY, foreAngle);
+      c.globalAlpha *= speed * 0.84;
+      if (strike === "rise") {
+        area("M3.5 4.2Q-8 8 -26 -4.5Q-8 11 3.5 4.2Z", lime);
+        area("M-2 7Q-8 9 -18 3Q-9 10 -2 7Z", white);
+      } else {
+        area("M3 -4.8L-18 -6.2L-5 -5.9Z M.4 4.61L-13 6.44L-7 4.92Z", white);
+        area("M-2 -6.46L-26 -8.54L-9 -7.77Z", trim);
+      }
+      end();
+    }
+    return [elbowX, elbowY, wristX, wristY, turn(r, lower)];
+  }
   function buildPose() {
     const sw = sin(phase),
       step = cos(phase),
       drive = 1 - 0.43 * run - 0.31 * air;
-    let x =
-        -1.18 +
-        punch * 4 * drive -
-        brace * 2.74 * drive +
-        run * 0.87 +
-        grab * 1.9 -
-        recoil * 2.33,
+    let x = -1.18 + run * 0.87 + grab * 1.9 - recoil * 2.33,
       y =
         -23.9 +
         breath * 0.44 +
         run * (1.32 + sin(phase * 2 + 0.44) * 1.18) +
-        brace * 3.16 * drive +
-        punch * 1.28 * drive +
         grab * 7.32 +
         landing * 4.7 -
         apex * 0.92 +
@@ -850,8 +953,6 @@
         run * 0.34 +
         up * 0.23 -
         down * 0.21 +
-        punch * 0.26 * drive -
-        brace * 0.18 * drive +
         grab * 0.69 +
         landing * 0.17 -
         0.065 * apex -
@@ -859,6 +960,32 @@
         win * 0.15 -
         activate * 0.12 -
         fire * 0.18;
+    if (strike) {
+      // Load the rear leg, transfer weight and settle after contact.
+      const cross = strike === "cross";
+      if (strike === "rise") {
+        x += drive * (6.3 * punch - 3.9 * brace - 2.4 * recover);
+        y +=
+          drive *
+          (6.51 * brace - 2.07 * punch - 1.12 * follow + 3.12 * recover);
+        lean +=
+          drive *
+          (0.35 * brace + 0.07 * punch - 0.36 * follow + 0.19 * recover);
+      } else if (strike === "dive") {
+        x += 3.2 * punch - 2.47 * brace;
+        y += 2.91 * punch - 2.16 * brace;
+        lean = mix(lean - 0.22 * brace, 0.83 + 0.13 * follow, punch);
+      } else {
+        x +=
+          drive * ((cross ? 6.25 : 3.61) * punch - 2.6 * brace - 1.5 * recover);
+        y +=
+          drive *
+          (2.93 * brace + (cross ? 1.8 : 0.25) * punch + 0.98 * recover);
+        lean +=
+          drive *
+          ((cross ? 0.305 : 0.21) * punch - 0.15 * brace - 0.11 * recover);
+      }
+    }
     const slam = watch?.stage === "slam",
       q = watch?.progress || 0;
     const raised = slam ? ease(0.02, 0.36, q) * (1 - ease(0.42, 0.65, q)) : 0;
@@ -899,8 +1026,9 @@
     function pose(near) {
       const side = near ? -1 : 1,
         stride = side * step;
-      const sx = x + ca * side * 4.53 + sa * 14.56,
-        sy = y + sa * side * 4.53 - ca * 14.56;
+      const reach = strike === "cross" && near ? 4.29 * punch : 0;
+      const sx = x + ca * side * 4.53 + sa * 14.56 + reach,
+        sy = y + sa * side * 4.53 - ca * 14.56 + reach * 0.32;
       let ex = sx + side * (near ? 6.28 : 4.01),
         ey = sy + (near ? 9.42 : 10.06),
         wx = ex + (near ? 10.56 : 5.66),
@@ -941,29 +1069,8 @@
         r = mix(r, near ? 2.2 : 0.72, landing);
         if (landing > 0.42) open = true;
       }
-      // Overlay the strike on the current stride. The hand stays in front
-      // of the torso through contact, then rejoins its advancing swing.
-      if (state === "attack") {
-        const blend = locomotion
-          ? ease(0, 0.15, p) * (1 - ease(0.57, 0.96, p))
-          : 1;
-        if (near) {
-          ex = mix(ex, mix(sx - 6.28 - 4.82 * brace, sx + 13.23, punch), blend);
-          ey = mix(ey, mix(sy + 9.42 + 2 * brace, sy + 0.21, punch), blend);
-          wx = mix(wx, mix(sx + 4.28 - 12 * brace, sx + 25.25, punch), blend);
-          wy = mix(
-            wy,
-            mix(sy + 11.52 + breath * 0.45 - 3 * brace, sy + 1.13, punch),
-            blend,
-          );
-          r = mix(r, -0.37 * brace - 0.05 * punch, blend);
-        } else {
-          ex = mix(ex, sx + 4.01 + 4.26 * brace - 5.22 * punch, blend);
-          ey = mix(ey, sy + 10.06, blend);
-          wx = mix(wx, sx + 9.67 + 6.29 * brace - 8.38 * punch, blend);
-          wy = mix(wy, sy + 2.63 + breath * 0.45 + 6 * punch, blend);
-          r = mix(r, -0.67, blend);
-        }
+      if (strike) {
+        [ex, ey, wx, wy, r] = strikeArm(near, sx, sy, ex, ey, wx, wy, r);
         if (blend > 0.14) open = false;
       } else if (activate) {
         const ready = ease(0, 0.29, p);
@@ -1049,7 +1156,7 @@
         0.12 * grab -
         0.14 * win -
         0.21 * recoil +
-        0.09 * punch +
+        (strike === "rise" ? -0.17 : strike === "dive" ? 0.29 : 0.035) * punch +
         (watch ? 0 : 0.13 * lookY + 0.065 * fatigued) +
         (watch ? 0.36 - 0.31 * raised + 0.06 * impact : 0),
     );
@@ -1151,9 +1258,22 @@
           ? 0.47 + 0.53 * ease(0, 0.83, airProgress)
           : 0;
     up = air - down;
-    punch =
-      state === "attack" ? ease(0.12, 0.35, p) * (1 - ease(0.42, 0.94, p)) : 0;
-    brace = state === "attack" ? sin(PI * min(1, p / 0.32)) : 0;
+    strike =
+      state !== "attack" || watch || tuck
+        ? null
+        : motion?.airStrike
+          ? "dive"
+          : motion?.combo === 3
+            ? "rise"
+            : motion?.combo === 2
+              ? "cross"
+              : "jab";
+    // Release on the same tick as the combat hit, then follow through.
+    blend = strike ? ease(0, 0.179, p) * (1 - ease(0.69, 1, p)) : 0;
+    brace = strike ? ease(0, 0.12, p) * (1 - ease(0.14, 0.31, p)) : 0;
+    punch = strike ? ease(0.135, 0.325, p) * (1 - ease(0.46, 0.78, p)) : 0;
+    follow = strike ? ease(0.31, 0.49, p) * (1 - ease(0.49, 0.72, p)) : 0;
+    recover = strike ? ease(0.49, 0.69, p) * (1 - ease(0.69, 1, p)) : 0;
     activate = +(state === "change");
     press = activate * ease(0.26, 0.51, p) * (1 - ease(0.67, 0.96, p));
     recoil = state === "hurt" ? sin(PI * Math.pow(p, 0.52)) : 0;

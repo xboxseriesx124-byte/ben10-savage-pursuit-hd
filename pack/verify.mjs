@@ -5,7 +5,7 @@ import * as asar from '@electron/asar'
 import * as ResEdit from 'resedit'
 import {execFileSync} from 'node:child_process'
 import {getCurrentFuseWire, FuseV1Options} from '@electron/fuses'
-const exe = process.argv[2] || '../Ben10-HD-v5.3-Experimental.exe'
+const exe = process.argv[2] || '../Ben10-HD-v5.4-Experimental.exe'
 const source = process.argv[3] || '../game'
 const unpacked = fs.mkdtempSync('vendor/check-')
 const product = JSON.parse(fs.readFileSync('app/package.json','utf8'))

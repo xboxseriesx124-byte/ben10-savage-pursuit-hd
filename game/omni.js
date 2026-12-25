@@ -39,8 +39,15 @@ window.Omni = (() => {
         m.lock = e;
         break;
       }
+      // Prefer an imminent attack over an equally close passive target.
+      // Score distance to the near edge, so large bosses remain selectable.
+      const urgent = e.warning || e.state === "windup" || e.state === "attack";
       const rank =
-        abs(dx) + dy * 0.63 + (behind ? 540 : 0) - (previous === e ? 32 : 0);
+        Math.max(0, abs(dx) - e.w * 0.28) +
+        dy * 0.71 +
+        (behind ? 640 : 0) -
+        (previous === e ? 37 : 0) -
+        (urgent && !behind ? 68 : 0);
       if (rank < best) {
         best = rank;
         m.lock = e;
@@ -54,8 +61,11 @@ window.Omni = (() => {
     const same = e === previous && m.targetX != null;
     const vx = e.aimX ?? (same ? (e.x - m.targetX) / dt : 0);
     const vy = e.aimY ?? (same ? (e.y - m.targetY) / dt : 0);
-    m.targetVX = clamp(vx, -215, 215);
-    m.targetVY = clamp(vy, -245, 245);
+    // Smooth frame jitter, discard stale velocity immediately on a turn.
+    const estimate = (v, last, cap) =>
+      clamp(same && v * last > 0 ? v * 0.68 + last * 0.32 : v, -cap, cap);
+    m.targetVX = estimate(vx, m.targetVX, 215);
+    m.targetVY = estimate(vy, m.targetVY, 245);
     m.targetX = e.x;
     m.targetY = e.y;
   }
@@ -118,11 +128,15 @@ window.Omni = (() => {
     }
     if (rear) m.face *= -1;
   }
-  function attack(m, f, ctx) {
+  function attack(m, f, ctx, followThrough = false) {
     const { foes, shoot, strike, sound, shake } = ctx;
-    sound(f.sfx, 0.22);
+    if (!followThrough) sound(f.sfx, 0.22);
     if (guns[f.id]) return fire(m, f, guns[f.id], shoot);
-    if (f.reach) assistMelee(m, f, foes);
+    const heavy = f.id === 1 && m.combo === 3,
+      aerial = f.id === 1 && m.airStrike;
+    const reach = f.reach + (heavy ? 14 : aerial ? 9 : 0);
+    if (f.id === 1 && !followThrough) m.punched = new Set();
+    if (f.reach && !followThrough) assistMelee(m, { ...f, reach }, foes);
     const x = m.x,
       d = m.face;
     switch (f.id) {
@@ -150,15 +164,17 @@ window.Omni = (() => {
         }
         if (f.id === 2) m.vx = 335 * d;
         for (const e of foes) {
-          if (unavailable(e)) continue;
+          if (unavailable(e) || (f.id === 1 && m.punched.has(e))) continue;
           const dx = (e.x - m.x) * d;
           if (
-            dx > f.reach + e.w * 0.38 ||
+            dx > reach + e.w * 0.38 ||
             dx < -e.w * 0.38 - 12 ||
             !inHeight(m, f, e)
           )
             continue;
-          strike(e, f.damage, f.color);
+          if (f.id === 1) m.punched.add(e);
+          strike(e, f.damage + (heavy ? 2 : aerial ? 1 : 0), f.color);
+          if (heavy) shake(3);
           if (f.id === 11) m.hp = Math.min(100, m.hp + 4);
         }
       }
@@ -186,6 +202,8 @@ window.Omni = (() => {
       impact: 0,
     });
     a.hp = m.hp;
+    a.combo = m.combo;
+    a.airStrike = m.airStrike;
     a.alert = !!(m.lock || m.swing || m.dash);
     const eye = m.y - (f.id === 9 ? 21 : 43);
     const look = m.lock
@@ -238,6 +256,12 @@ window.Omni = (() => {
     const go = +pressed("ArrowRight", "KeyD") - pressed("ArrowLeft", "KeyA");
     const rush = f.id === 3 || f.id === 7 || f.id === 13;
     for (const k of [
+      "precision",
+      "counterTime",
+      "chainWindow",
+      "hitTime",
+      "hitFlash",
+      "finishCooldown",
       "cool",
       "inv",
       "flash",
@@ -252,6 +276,8 @@ window.Omni = (() => {
       "buffer",
     ])
       m[k] = Math.max(0, (m[k] || 0) - dt);
+    if (m.flash > 0.15 || f.id !== 1) m.chainWindow = 0;
+    if (m.flash > 0.15 || !m.hitTime) m.streak = 0;
     if (m.rolling && (!m.ground || !m.dodge || f.id !== 1)) cancelRoll(m);
     if (m.ground) {
       m.extraJump = true;
@@ -312,6 +338,7 @@ window.Omni = (() => {
         m.swing = m.cool = 0;
         if (manual) m.buffer = rollDuration + 0.035;
       }
+      m.precision = m.inv <= 0 ? 0.115 : 0;
       m.dodge = m.rolling ? rollDuration : dodgeDuration;
       m.dodgeCool = m.dodgeRate = dodgeCooldown * (master ? 0.5 : 1);
       m.airDodge = !m.ground;
@@ -328,7 +355,18 @@ window.Omni = (() => {
       !(rush && m.dodge)
     ) {
       m.buffer = 0;
-      m.cool = m.rate = m.swing = f.rate;
+      m.airStrike = f.id === 1 && !m.ground;
+      m.combo =
+        f.id === 1 && !m.airStrike
+          ? m.chainWindow
+            ? (m.combo % 3) + 1
+            : 1
+          : 0;
+      m.chainWindow = m.combo ? 0.67 : 0;
+      m.cool =
+        m.rate =
+        m.swing =
+          m.combo ? [0, 0.29, 0.27, 0.41][m.combo] : f.rate;
       m.fired = false;
       m.autoAttack = !manual;
     }
@@ -336,10 +374,17 @@ window.Omni = (() => {
       if (manual) m.autoAttack = false;
       if (m.autoAttack && (!m.lock || !auto)) {
         m.swing = m.cool = 0;
-      } else if (m.swing <= m.rate * 0.75 && !(rush && m.dodge)) {
+      } else if (
+        m.swing <= m.rate * (f.id === 1 ? 0.71 : 0.75) &&
+        !(rush && m.dodge)
+      ) {
         attack(m, f, ctx);
         m.fired = true;
       }
+    } else if (f.id === 1 && m.fired && m.punched && m.swing > m.rate * 0.44) {
+      // Keep the fist live through extension. An enemy entering the arc late
+      // can be struck without repeating damage on the following frame.
+      attack(m, f, ctx, true);
     }
     if (m.dash) {
       m.vx = m.face * (f.id === 7 ? 782 : 465);
@@ -402,7 +447,12 @@ window.Omni = (() => {
   function reticle(c, m, time) {
     const e = m.lock;
     if (!e || e.hp <= 0 || e.hidden) return;
-    const r = Math.min(23, Math.max(12, e.w * 0.26)) + Math.sin(time * 6) * 1.1;
+    const pulse = m.lastHit === e ? (m.hitFlash || 0) / 0.16 : 0;
+    const urgent = e.warning || e.state === "windup" || e.state === "attack";
+    const r =
+      -2.6 * pulse +
+      Math.min(23, Math.max(12, e.w * 0.26)) +
+      Math.sin(time * 6) * 1.1;
     c.save();
     c.translate(e.x, e.y - e.h * 0.46);
     c.lineCap = "round";
@@ -418,9 +468,22 @@ window.Omni = (() => {
     c.strokeStyle = "#102126eb";
     c.lineWidth = 3.1;
     c.stroke();
-    c.strokeStyle = "#d5ff48";
+    c.strokeStyle = pulse > 0.15 ? "#fffeec" : urgent ? "#ffb644" : "#d5ff48";
     c.lineWidth = 1.45;
     c.stroke();
+    c.beginPath();
+    c.arc(0, 0, 1.7 + pulse, 0, Math.PI * 2);
+    c.fillStyle = c.strokeStyle;
+    c.fill();
+    if (pulse > 0) {
+      c.beginPath();
+      for (let i = 0; i < 4; i++) {
+        c.moveTo(3, 3);
+        c.lineTo(5 + pulse * 2, 5 + pulse * 2);
+        c.rotate(Math.PI / 2);
+      }
+      c.stroke();
+    }
     c.restore();
   }
   return { move, animate, cancelRoll, reticle, dodgeReady };

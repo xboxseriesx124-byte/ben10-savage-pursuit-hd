@@ -124,7 +124,7 @@ window.Landscape = (() => {
       for (const layer of layers) layer.src.width = 0;
       fg.canvas.width = 0;
     }
-    return { draw, close };
+    return { draw, close, background: view.canvas };
   }
   return { create, texture };
 })();

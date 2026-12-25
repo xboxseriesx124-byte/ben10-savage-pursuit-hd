@@ -33,6 +33,7 @@
     padSize: "normal",
     hd: true,
     fx: true,
+    finishers: true,
     ...read("options", {}),
   };
   const chapters = [
@@ -185,6 +186,9 @@
     resolution,
     checkpoint,
     renderer,
+    get finishers() {
+      return opts.fx && opts.finishers;
+    },
     get autoFire() {
       return !!opts.autoFire;
     },
@@ -372,6 +376,7 @@
         break;
       case "help":
         const fieldGuide =
+          "<p><b>Team attacks</b> &nbsp; Gwen hunts fliers and Max covers the ground. Hold Attack for Ben’s three-punch combo or strike in midair. Dodge just before impact to power up your next hit. Finish a foe yourself to trigger a team move. Disable finishers in Options.</p>" +
           "<p><b>Family support</b> &nbsp; At 60 HP or less, Gwen blocks the next regular hit and shields you for 2.8 seconds. At 30 HP or less, Grandpa Max sends a kit worth 30 HP. Each can help once per attempt. Watch out for pits!</p>";
         title = "How to Play";
         sub = "BEN 10  /  FIELD GUIDE";
@@ -421,6 +426,7 @@
           volume("Sound effects", "effects") +
           toggle("Master sound", "mute", opts.muted ? "Off" : "On") +
           toggle("Graphics", "hd", opts.hd ? "Remastered" : "Classic") +
+          toggle("Team finishers", "finishers", opts.finishers ? "On" : "Off") +
           toggle("Visual effects", "fx", opts.fx ? "On" : "Off") +
           btn("Toggle Fullscreen &nbsp; [F11]", "full", "expand") +
           btn("Back", "back", "back");
@@ -581,6 +587,7 @@
       case "autoFire":
       case "mute":
       case "hd":
+      case "finishers":
       case "fx":
         const opt = key === "mute" ? "muted" : key;
         opts[opt] = !opts[opt];
@@ -588,21 +595,13 @@
         if (panel === "options") {
           const selected = $("#content [data-go=" + key + "]");
           selected.textContent =
-            key === "mute"
-              ? opts.muted
-                ? "Off"
-                : "On"
-              : key === "autoFire"
-                ? opts.autoFire
-                  ? "On"
-                  : "Off"
-                : key === "hd"
-                  ? opts.hd
-                    ? "Remastered"
-                    : "Classic"
-                  : opts.fx
-                    ? "On"
-                    : "Off";
+            key === "hd"
+              ? opts.hd
+                ? "Remastered"
+                : "Classic"
+              : (key === "mute" ? !opts.muted : opts[opt])
+                ? "On"
+                : "Off";
         } else if (panel === "game")
           notify(opts.muted ? "Sound off" : "Sound on", 1000);
         return;
@@ -1025,6 +1024,13 @@
   }
   const update = scene.update;
   scene.update = function () {
+    if (
+      playing &&
+      !game.paused &&
+      !G.pause &&
+      ClassicForms.film(opts.hd && worldArt?.background, Remaster.finishers)
+    )
+      return;
     update.call(this);
     if (!playing || game.paused || !G.game || !G.player || !G.world) return;
     if (!Remaster.playable) Wrist.close();

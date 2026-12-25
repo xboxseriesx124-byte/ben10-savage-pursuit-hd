@@ -25,6 +25,7 @@
     avatar = null;
   }
   function clear() {
+    document.body.classList.remove("finishing");
     Wrist.reset();
     reveal();
     owner = hero = standing = null;
@@ -164,6 +165,18 @@
         w: b.width,
         hp,
         isBoss: type === "boss",
+        warning: Tactics.warning(ref),
+        kind:
+          type === "boss"
+            ? G.level === 2
+              ? "hamsterBoss"
+              : "batBoss"
+            : type === "runner"
+              ? "runner"
+              : ref.mClip?.slice(9),
+        air:
+          ref instanceof P.clsEnemyAerial || (type === "boss" && G.level === 5),
+        max: ref.initHealth,
       });
       track.set(ref, e);
       foes.push(e);
@@ -194,7 +207,9 @@
     }
     return foes;
   }
-  function strike(e, damage, color) {
+  function strike(e, damage, color, source) {
+    const priorHp = e.hp;
+    damage += Combat.bonus(hero, source);
     if (e.hp <= 0) return;
     const a = e.ref;
     if (e.type === "boss") {
@@ -221,6 +236,8 @@
       a.hit(Math.max(1, Math.round(damage / 3)));
       e.hp = a.numLife;
     }
+    if (source !== "ally" && e.hp < priorHp && e.type !== "mine")
+      Combat.hit(hero, e, priorHp, forms[hero.form], Remaster.finishers);
     burst(e.x, e.y - e.h * 0.49, color, e.isBoss ? 15 : 10);
   }
   function shoot(x, y, vx, vy, r, color, damage, enemy, type, life) {
@@ -424,6 +441,22 @@
       m.team.back ? 1 - m.x / G.world.width : m.x / G.world.width,
       !!G.pieceModulator,
       burst,
+      {
+        surfaces,
+        foes,
+        strike,
+        arena,
+        left: 0,
+        right: G.world.width,
+        top: 64,
+        bottom: G.world.height,
+        viewLeft: -G.world._x,
+        viewTop: -G.world._y,
+        viewRight: 600 - G.world._x,
+        height: 400,
+        vertical: arena ? 1.13 : 1.46,
+        quiet: !!G.pieceModulator || G.levelChanging,
+      },
     );
     Omni.animate(m, forms[m.form], oldX, dt);
     Wrist.step(m, dt, "story");
@@ -479,6 +512,13 @@
   const hit = P.clsPlayer.prototype.hit;
   P.clsPlayer.prototype.hit = function (n) {
     if (owner !== this || !hero || !G.playerAlive) return hit.call(this, n);
+    if (
+      (n ?? -10) > -60 &&
+      !G.invincible &&
+      G.mode_collision &&
+      !G.levelChanging
+    )
+      Combat.evade(hero, burst);
     if (
       hero.dash ||
       hero.inv > 0 ||
@@ -561,6 +601,7 @@
       c.fill();
     }
     c.restore();
+    if (!G.activePanelChange) Combat.counter(c, hero, 600);
     if (
       !G.activePanelChange &&
       !G.pause &&
@@ -568,7 +609,23 @@
     )
       FamilyTeam.radio(c, hero, hero.x + G.world._x, hero.y + G.world._y);
   }
+  function film(background, fx) {
+    if (
+      hero?.cinema &&
+      owner === G.player &&
+      G.playerAlive &&
+      !G.levelChanging &&
+      Combat.advance(hero, dt, fx)
+    ) {
+      document.body.classList.add("finishing");
+      Combat.draw(c, hero, 600, 400, background);
+      return true;
+    }
+    document.body.classList.remove("finishing");
+    return false;
+  }
   window.ClassicForms = {
+    film,
     choose,
     quick() {
       if (Omnitrix.active && hero) choose(hero.previous ?? (hero.form ? 0 : 1));
@@ -599,6 +656,9 @@
         !G.pause &&
         !G.levelChanging
       );
+    },
+    get finishing() {
+      return !!hero?.cinema;
     },
     get canRoll() {
       return !!(hero && hero.form === 0 && hero.ground);

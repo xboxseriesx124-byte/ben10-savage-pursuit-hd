@@ -1053,3 +1053,4 @@ body.calm * {
 #view #notice {
   bottom: 10.5%;
 }
+body.finishing #view > :not(#avatars) { visibility: hidden; }

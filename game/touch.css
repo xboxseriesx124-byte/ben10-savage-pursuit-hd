@@ -640,3 +640,4 @@
   background: #591f23;
   border-color: #f86045;
 }
+#pad.finishing { opacity: 0; }

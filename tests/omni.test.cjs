@@ -449,3 +449,74 @@ test("Master Control grants exactly one extra jump and halves dodge recovery", (
     delete window.Omnitrix;
   }
 });
+
+test("Ben chains jab, cross and uppercut, then resets after a break", () => {
+  const { ctx, m, held, step } = scene();
+  ctx.foes.push(foe(346));
+  const events = [];
+  ctx.strike = (_, damage) => events.push([m.combo, damage, m.airStrike]);
+  held.add("KeyJ");
+  step(50);
+  assert.deepEqual(events, [
+    [1, 3, false],
+    [2, 3, false],
+    [3, 5, false],
+  ]);
+  assert.equal(m.motion.combo, 3);
+  held.clear();
+  step(42);
+  held.add("KeyJ");
+  step(8);
+  assert.deepEqual(events.at(-1), [1, 3, false]);
+});
+
+test("An airborne punch has its own pose and interrupts the ground chain", () => {
+  const { ctx, m, taps, step } = scene();
+  const target = foe(351, 254);
+  ctx.foes.push(target);
+  let hit = 0;
+  ctx.strike = (_, damage) => (hit += damage);
+  taps.add("KeyK");
+  taps.add("KeyJ");
+  step(8);
+  assert.equal(m.motion.airStrike, true);
+  assert.equal(m.combo, 0);
+  assert.equal(hit, 4);
+});
+
+test("Aim favors a forward windup and drops obsolete lead after a reversal", () => {
+  const { ctx, m, step, held } = scene(4);
+  const close = foe(399),
+    danger = foe(440),
+    rear = foe(275);
+  rear.warning = danger.warning = true;
+  danger.aimX = 155;
+  ctx.foes.push(close, danger, rear);
+  step();
+  assert.equal(m.lock, danger);
+  held.add("KeyJ");
+  danger.warning = false;
+  danger.aimX = -144;
+  step();
+  assert.equal(m.targetVX, -144);
+  assert.equal(m.lock, danger);
+  ctx.foes.splice(1, 1);
+  step();
+  assert.equal(m.lock, close);
+});
+
+test("An advancing fist can connect late without double damage or replaying its sound", () => {
+  const { ctx, m, taps, step, hits } = scene();
+  let count = 0;
+  ctx.sound = () => count++;
+  const foeLate = foe(400);
+  ctx.foes.push(foeLate);
+  taps.add("KeyJ");
+  step(7);
+  assert.equal(m.fired, true);
+  assert.equal(hits.length, 0);
+  foeLate.x = 355;
+  step(12);
+  assert.deepEqual(hits, [foeLate]);
+  assert.equal(count, 1);
+});

@@ -199,7 +199,7 @@
       name: "Ben",
       id: 1,
       color: lime,
-      skill: "Double Punch",
+      skill: "Triple Strike",
       speed: 250,
       jump: 548,
       reach: 57,
@@ -613,9 +613,19 @@
     if (!enemy && !WorldPhysics.clearPath(surfaces, me.x, y, x, y)) return;
     shots.push({ x, y, vx, vy, r, color, damage, enemy, type, life });
   }
-  function strike(e, dmg, color) {
+  function strike(e, dmg, color, source) {
     if (e.hp <= 0 || e.state === "dead") return;
+    dmg += Combat.bonus(me, source);
+    const before = e.hp;
     e.hp -= dmg;
+    if (source !== "ally" && dmg > 0)
+      Combat.hit(
+        me,
+        e,
+        before,
+        forms[me.form],
+        opt.fx && opt.finishers !== false,
+      );
     e.hurt = 0.115;
     if (!e.isBoss) {
       const x = e.x;
@@ -637,6 +647,7 @@
     } else sound(10, 0.13);
   }
   function damage(n, x) {
+    if (!wonAt) Combat.evade(me, burst);
     if (me.inv > 0 || me.hp <= 0 || wonAt || me.dash > 0) return;
     if (me.team.kit > 0 || FamilyTeam.intercept(me)) return;
     me.hp = Math.max(0, me.hp - n);
@@ -1127,12 +1138,28 @@
   }
   function update(dt) {
     if (mode !== "play") return;
+    if (Combat.advance(me, dt, opt.fx && opt.finishers !== false)) return;
     t += dt;
     if (wonAt && t > wonAt) return end(true);
     const oldX = me.x;
     if (!wonAt) heroStep(dt);
     if (mode !== "play") return;
-    if (!wonAt) FamilyTeam.step(me, dt, me.x / arena, battle, burst);
+    if (!wonAt)
+      FamilyTeam.step(me, dt, me.x / arena, battle, burst, {
+        surfaces,
+        foes,
+        strike,
+        arena: battle,
+        left: 0,
+        right: arena + W,
+        top: 79,
+        bottom: H,
+        viewLeft: cam,
+        viewTop: 0,
+        viewRight: cam + W,
+        height: H,
+        vertical: 1,
+      });
     for (const e of foes) enemyStep(e, dt);
     if (!wonAt) Omni.animate(me, forms[me.form], oldX, dt);
     if (!wonAt) Wrist.step(me, dt, "mutant");
@@ -1919,6 +1946,10 @@
   }
   function world() {
     bg();
+    if (mode === "play" && me.cinema) {
+      Combat.draw(c, me, W, H);
+      return;
+    }
     c.save();
     let hit = opt.fx ? shake : 0;
     c.translate(-cam + hit * Math.sin(t * 70), hit * 0.52 * Math.cos(t * 95));
@@ -1970,6 +2001,7 @@
     }
     c.restore();
     if (mode !== "choose") hud();
+    if (mode === "play") Combat.counter(c, me, W);
     if (mode === "play" && !wonAt && t >= showUntil)
       FamilyTeam.radio(c, me, me.x - cam, me.y);
   }
@@ -2668,6 +2700,7 @@
     selectClassic,
     forms,
     drawAlien,
+    drawHostile,
     sound,
     configure(options) {
       opt = options;
@@ -2696,6 +2729,9 @@
     },
     equip(i) {
       if (mode === "play") change(i);
+    },
+    get finishing() {
+      return !!me?.cinema;
     },
     get canRoll() {
       return !!(me && me.form === 0 && me.ground);
