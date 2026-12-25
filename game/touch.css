@@ -641,3 +641,20 @@
   border-color: #f86045;
 }
 #pad.finishing { opacity: 0; }
+
+/* The special sits above Jump and to the left of Dodge. */
+#pad [data-pad="special"] {
+  --charge: 100%;
+  --power: #8af7ff;
+  right: calc(var(--edge) + 1.24em);
+  bottom: 1.81em;
+  width: 1em;
+  height: 1em;
+  color: var(--power);
+  border: .056em solid transparent;
+  background: linear-gradient(#1f3544, #071725) padding-box,
+    conic-gradient(var(--power) var(--charge), #415064 0) border-box;
+}
+#pad [data-pad="special"] span { font-size: .162em; }
+#pad [data-pad="special"].waiting { color: #dae3e9; }
+#pad [data-pad="special"].held { color: #fff; }

@@ -2,6 +2,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 global.window = {};
+require("../game/alien-moves.js");
 require("../game/omni.js");
 const { Omni } = window;
 const dt = 1 / 60;

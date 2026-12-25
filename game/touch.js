@@ -104,6 +104,29 @@ window.TouchPad = (() => {
       }
       const model = mode === "story" ? ClassicForms : Frontier;
       panel.classList.toggle("finishing", !!model.finishing);
+      const special = buttons.get("special"),
+        status = model.skill;
+      if (special.hidden === !!status) {
+        special.hidden = !status;
+        invalidate();
+      }
+      if (status) {
+        const pct = Math.round(100 * status.charge);
+        const label = status.time > 0 ? status.time.toFixed(1) : "Special";
+        const caption = special.querySelector("span");
+        if (caption.textContent !== label) caption.textContent = label;
+        const value = pct + "%";
+        if (special.style.getPropertyValue("--charge") !== value)
+          special.style.setProperty("--charge", value);
+        if (special.getAttribute("aria-label") !== status.name) {
+          special.setAttribute("aria-label", status.name);
+          special.style.setProperty(
+            "--power",
+            Frontier.forms[model.form].color,
+          );
+        }
+        special.classList.toggle("waiting", status.time > 0);
+      }
       const dodgeButton = buttons.get("dodge");
       if (dodgeButton.classList.contains("roll") !== model.canRoll) {
         dodgeButton.classList.toggle("roll", model.canRoll);

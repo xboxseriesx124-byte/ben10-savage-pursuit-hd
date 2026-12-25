@@ -16,6 +16,7 @@
     75: "jump",
     32: "attack",
     74: "attack",
+    85: "special",
     16: "dodge",
     76: "dodge",
   };
@@ -25,6 +26,7 @@
     ArrowLeft: "left",
     ArrowRight: "right",
     Space: "attack",
+    KeyU: "special",
     KeyL: "dodge",
   };
   let enabled = true,
@@ -142,7 +144,7 @@
       if (btn(2)) next.set("padX", "attack");
       if (btn(5)) next.set("padRB", "dodge");
       if (btn(12)) next.set("padUp", "up");
-      if (btn(13)) next.set("padDown", "down");
+      if (btn(13)) next.set("padDown", "special");
       if (btn(14)) next.set("padLeft", "left");
       if (btn(15)) next.set("padRight", "right");
       if (Math.abs(x) > (padKeys.has("padXaxis") ? 0.28 : 0.45))

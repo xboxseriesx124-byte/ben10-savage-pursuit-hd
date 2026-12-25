@@ -70,6 +70,20 @@
     }
     return { paint, flat, line, dot, grad, joint, badge };
   }
+  // Keep the strike keyframes independent from the locomotion phase.
+  function sequence(mode, q, motion) {
+    const move =
+      mode === "attack" ? (motion?.special ? 4 : motion?.combo || 0) : 0;
+    const hit = move === 4 ? 0.4 : 0.25;
+    const pull = move ? sin(PI * smooth(q / hit)) : 0;
+    const drive = move
+      ? smooth((q - hit * 0.54) / (hit * 0.46)) *
+        (1 -
+          smooth((q - (move === 4 ? 0.77 : 0.52)) / (move === 4 ? 0.23 : 0.48)))
+      : 0;
+    const kick = move ? sin(PI * smooth((q - hit) / 0.19)) : 0;
+    return { move, pull, drive, kick };
+  }
   function upgrade(c, t, mode, k, p, motion) {
     const { paint, flat, line, dot, grad, joint, badge } = p;
     const landing = motion?.landing ?? 0,
@@ -83,11 +97,22 @@
           ? (fall ? 0.4 : 0) + (fall ? 0.6 : 0.4) * smooth(motion.airQ ?? 0)
           : +fall,
       hurt = mode === "hurt";
+    const { move, pull, drive, kick } = sequence(mode, k, motion);
+    const over = move === 4,
+      cannon = move === 2,
+      heavy = move === 3;
+    // Alternate the two arm flashes with the three optical releases.
+    const firing = (q) => 1 - smooth(Math.abs(k - q) / 0.065);
+    const rapid = over
+      ? drive * max(firing(0.4), firing(0.58), firing(0.76))
+      : 0;
     const shot = mode === "attack",
-      snap = shot
-        ? smooth((k - 0.16) / 0.2) * (1 - smooth((k - 0.69) / 0.31))
-        : 0;
-    const wind = shot ? sin(PI * smooth(k / 0.29)) : 0;
+      snap = move
+        ? drive
+        : shot
+          ? smooth((k - 0.16) / 0.2) * (1 - smooth((k - 0.69) / 0.31))
+          : 0;
+    const wind = move ? pull : shot ? sin(PI * smooth(k / 0.29)) : 0;
     const cycle = motion?.phase ?? t * 13.1,
       rock = sin(t * 3.5);
     const hipX = (hurt ? -4 : run ? -1 : 0) - 2 * wind;
@@ -97,8 +122,8 @@
       run * (1.5 + 1.5 * cos(2 * cycle)) +
       5.1 * landing -
       1.6 * apex +
-      2.7 * snap -
-      1.5 * wind +
+      (heavy ? 6.4 : over ? -0.3 : 2.7) * snap -
+      (heavy ? -3.8 : over ? -5 : 1.5) * wind +
       (hurt ? 3 : 0);
     const shoulderX =
       3 +
@@ -107,7 +132,9 @@
       (jump || fall ? 2 - 4 * drop : 0) +
       2.6 * landing -
       5 * wind +
-      4 * snap;
+      (over ? -1.5 : heavy ? 7 : 4) * snap -
+      4 * kick -
+      1.8 * rapid;
     const shoulderY =
       hipY - 24 + 2.2 * run + 2.3 * snap + 1.4 * hurt + rock * 0.5;
     const pulse = 0.5 + 0.5 * sin(6 * t);
@@ -193,6 +220,41 @@
         upper -= 0.6;
         lower -= 0.91;
       }
+      // Align both articulated forearms independently. The elbow stays
+      // attached even when the lower arm grows into a muzzle.
+      const beamArm = (cannon && !front) || over;
+      const flash = over ? firing(front ? 0.49 : 0.67) : kick;
+      const recoil = over ? flash : kick;
+      if (move) {
+        let a, b;
+        if (beamArm) {
+          a = (front ? -1.18 : -1.41) + (front ? 0.25 : 0.18) * recoil;
+          b =
+            (front ? -1.52 : -1.68) -
+            0.14 * recoil +
+            0.24 * (motion?.lookY || 0);
+        } else if (heavy) {
+          a = front ? 0.82 : -0.55;
+          b = front ? -1.26 : -1.8;
+        } else {
+          a = front ? (cannon ? 1.13 : 0.92) : -1.12;
+          b = front ? (cannon ? -0.57 : 0.41) : -0.83;
+        }
+        // Anticipation. Heavy shots brace the arms, the cannon winds
+        // below the shoulder and the barrage opens both elbows.
+        if (over) {
+          upper -= 0.89 * side * pull;
+          lower -= 0.98 * side * pull;
+        } else if (heavy) {
+          upper -= 0.55 * side * pull;
+          lower -= 1.27 * pull;
+        } else if (cannon) {
+          upper += (front ? 0.43 : -0.6) * pull;
+          lower -= (front ? 0.75 : 1.26) * pull;
+        }
+        upper += (a - upper) * drive;
+        lower += (b - lower) * drive;
+      }
       const sx = shoulderX + (front ? -8.7 : 6),
         sy = shoulderY + 1.3;
       const fill = front
@@ -233,6 +295,41 @@
       dot(-4.15, 5.8, 1, 1, front ? lime : signal);
       const curl = 0.22 * rock + 0.15 * side + 0.52 * snap + 0.28 * run;
       c.translate(-0.2, 17.7);
+      if (beamArm && drive > 0.01) {
+        c.save();
+        c.globalAlpha *= smooth(drive / 0.48);
+        // Fold the fingers inside a telescoping, split-rail barrel.
+        joint(0, -2, 0, 1 + 0.15 * drive, 1);
+
+        const rail = drive * (12 - 2 * flash);
+        paint("M-6 -4L-8 0L-6 6L-3 7L4 7L6 3L6 -3Z", slate, ink, 1.1);
+        line("M-6 1L-3 4L3 4L5 1", lime, 1.4);
+        joint(0, 4, 0, 1, drive);
+        paint("M-4 -2L-4 10H4V-2Z", carbon);
+        for (const side of [-1, 1]) {
+          joint(5 * side, 0, 0, side, 1);
+          paint("M0 -1L2 1V10L-1 12L-2 7L-2 1Z", carbon, ink, 0.95);
+          flat("M-1 1H.5V9L-1 10Z", lime);
+          c.restore();
+        }
+        c.restore();
+        joint(0, 4 + rail * 0.83, 0, 1, drive);
+        dot(0, 0, 4.5, 1.85, ink, lime, 1);
+        dot(0, 1, 2.4 + flash * 2.5, 1.7 + flash * 1.5, ice);
+        if (flash > 0.05) {
+          joint(0, 1, 0, flash, flash);
+          flat("M-4 .2L0 14L1 5L3 8L3 1L7 -3L0 -1L-7 -3Z", lime);
+          flat("M-2 0L0 9L2 0Z", ice);
+          c.restore();
+        }
+        c.restore();
+        c.restore();
+        c.restore();
+      }
+      if (beamArm) {
+        c.globalAlpha *= 1 - smooth(drive / 0.7);
+        c.scale(1 - 0.98 * drive, 1 - 0.98 * drive);
+      }
       c.rotate(-0.15 + 0.1 * rock);
       paint("M-6.8 -1 Q-7 4 -5.6 6.5 L3 7 Q6 4 5 .1", carbon, ink, 1);
       flat("M.3 0 L4 -.5 L3 4 Q.4 6 -3 5 Z", light);
@@ -326,7 +423,7 @@
     badge(4.6, 10.6, 3.8, 0.11);
     c.restore();
     arm(true);
-    const hx = shoulderX + 3.4 + 4.8 * snap,
+    const hx = shoulderX + 3.4 + (heavy ? 7 : 4.8) * snap,
       hy = shoulderY - 9.6 + 1.6 * snap - 0.75 * rock;
     joint(hx, hy, 0.08 + 0.11 * run - 0.17 * hurt - 0.08 * snap);
     paint(
@@ -366,7 +463,23 @@
       dot(0.47, 0.81 * gaze, 0.85, 1.38, ice);
       line("M-3.9 0H-2.25M2.25 0H3.5", lime, 0.57);
     }
-    if (snap > 0.01) {
+    if ((heavy || over) && snap > 0.02) {
+      c.save();
+      c.globalAlpha *= snap;
+      // The optic forms an accelerating iris during overclock and a
+      // concentric lens during the third beam.
+      for (let i = 0; i < 3; i++) {
+        const r = (5 + i * 3 + (over ? rapid * 2 : kick * 3)) * snap;
+        joint(4 + i * 3, 0, 0, 0.43, 1);
+        const arc = new Path2D();
+        const a = (i % 2 ? -1 : 1) * k * PI * (over ? 9 : 5);
+        arc.arc(0, 0, r, a, a + PI * 1.62);
+        line(arc, i === 1 ? ice : lime, 1.4);
+        c.restore();
+      }
+      c.restore();
+    }
+    if (snap > 0.01 && !cannon) {
       dot(0, 0, 2.1 * snap, 3.2 * snap, "#fbffdd");
       if (snap > 0.68) {
         flat(
@@ -393,15 +506,26 @@
           : +(gait === "fall"),
       up = +air - down,
       hurt = mode === "hurt";
-    const dive =
-      mode === "attack"
+    const { move, pull, drive } = sequence(mode, k, motion);
+    const spiral = move === 2,
+      shroud = move === 3,
+      rift = move === 4;
+    const twist = spiral ? sin(PI * 2 * (k - 0.25)) * drive : 0;
+    const dive = move
+      ? drive
+      : mode === "attack"
         ? smooth((k - 0.12) / 0.24) * (1 - smooth((k - 0.59) / 0.41))
         : 0;
-    const wind = mode === "attack" ? sin(PI * smooth(k / 0.25)) : 0;
-    const cycle = swim && motion ? motion.phase : t * 4.25;
+    const wind = move
+      ? pull
+      : mode === "attack"
+        ? sin(PI * smooth(k / 0.25))
+        : 0;
+    const cycle = swim && motion ? (motion.phase ?? t * 4.25) : t * 4.25;
     const drift = sin(t * 3.45),
       wave = sin(cycle),
       tide = cos(cycle);
+    const lean = [0.89, 0.72, 0.95, 1.24, -0.12][move] ?? 0.89;
     const tilt =
       0.08 +
       0.24 * swim +
@@ -410,7 +534,8 @@
       0.18 * up +
       0.35 * down -
       0.34 * hurt +
-      0.89 * dive -
+      lean * dive +
+      twist * 0.27 -
       0.25 * wind;
     const cloth = grad(-10, 0, 10, 0, "#88849e", "#d6d4e0", "#ecebf1");
     // The tail is a ribbon through a moving spine. Its normal is evaluated
@@ -419,12 +544,15 @@
       const spine = [],
         outer = [],
         inner = [];
-      const sweep = swim * 9 + dive * 8 - 3 * down + 4 * apex + 6 * landing;
+      const sweep =
+        swim * 9 + dive * (rift ? -9 : 8) - 3 * down + 4 * apex + 6 * landing;
+      const curl = rift ? dive * 9 : spiral ? twist * 11 : 0;
       for (let i = 0; i <= 32; i++) {
         const u = i / 32;
         const x =
           -1.8 +
           (1.4 * wave - 9 - sweep) * u +
+          sin(6 * u + 6 * k) * curl * u +
           sin(u * 9 - 1.55 + (swim && motion ? cycle : t * 4)) * u * 3.4;
         const y =
           13.5 +
@@ -508,24 +636,48 @@
     }
     function arm(near) {
       const sign = near ? 1 : -1;
-      const twist = (near ? wave : tide) * 0.16;
+      const sway = (near ? wave : tide) * 0.16;
       let upper = near ? 0.76 : -0.45,
         lower = near ? -0.14 : -0.39;
       upper +=
-        twist +
+        sway +
         sign * (0.21 * wind + 0.35 * down) +
         (near ? 0.53 : -0.55) * swim +
         (near ? 0.45 : -0.24) * up;
       lower +=
-        twist * 0.67 +
-        (near ? 0.41 : -0.67) * swim -
-        0.52 * down +
-        0.04 * drift;
+        sway * 0.67 + (near ? 0.41 : -0.67) * swim - 0.52 * down + 0.04 * drift;
       upper += hurt ? -0.48 : 0;
       lower += hurt ? -0.66 : 0;
       // The forward arm reaches first while the trailing shoulder counter-rotates.
       upper += ((near ? 1.31 : -2.32) - upper) * dive;
       lower += ((near ? 0.57 : -2.7) - lower) * dive;
+      if (move) {
+        // Counter-rotate each wrist relative to the leaning torso.
+        let x, y;
+        if (rift) {
+          x = sign * (1.55 + 0.19 * sin(k * 14));
+          y = sign * (2.16 + 0.35 * cos(k * 13));
+          upper -= 0.52 * sign * pull;
+          lower -= 1.08 * sign * pull;
+        } else if (spiral) {
+          x = sign * (1.74 + twist * 0.61);
+          y = sign * (1.63 + twist * 0.73);
+          upper += 0.81 * sign * pull;
+          lower += 1.27 * sign * pull;
+        } else if (shroud) {
+          x = near ? 1.15 : -1.38;
+          y = near ? 0.58 : -0.76;
+          upper += 0.27 * sign * pull;
+          lower += 0.84 * pull;
+        } else {
+          x = near ? 0.96 : -1.34;
+          y = near ? 0.05 : -1.79 + 1.7 * smooth((k - 0.22) / 0.42);
+          upper += 0.42 * sign * pull;
+          lower += (near ? 0.58 : -1.35) * pull;
+        }
+        upper += (x - tilt - upper) * drive;
+        lower += (y - tilt - lower) * drive;
+      }
       const color = near ? "#c4c3d6" : "#9290a7";
       joint(near ? -6.8 : 6.8, near ? -11.9 : -12.8, upper, sign, 1);
       paint(
@@ -558,13 +710,83 @@
       c.translate(0, 15);
       c.rotate(0.2 * wave + sign * 0.22 * dive);
       hand(near, dive + down * 0.52);
+      if (move === 1 && !near && drive > 0.04) {
+        joint(0, 9, 0, drive, drive);
+        for (let i = -1; i <= 1; i++) {
+          joint(i * 4, 2, 0);
+          flat("M-1 0Q15 -4 21 -15Q15 0 1 2Z", i ? "#bf74ff" : "#fbd8ff");
+          c.restore();
+        }
+        c.restore();
+      }
+      c.restore();
+    }
+    function tendrils() {
+      // Sweep each tip independently around the exposed inner mantle.
+      const extend =
+        smooth((k - 0.14) / 0.26) * (1 - smooth((k - 0.72) / 0.28));
+      if (!extend) return;
+      for (const side of [-1, 1]) {
+        for (let j = 0; j < 3; j++) {
+          const phase = k * 14 + j * 1.9 + side;
+          const root = -8 + j * 8;
+          const tipX = side * (35 + 10 * sin(phase) + 7.5 * j) * extend;
+          const tipY =
+            root + ((j === 2 ? 18 : 27) * (j - 1) + 8 * cos(phase)) * extend;
+          const strand = new Path2D();
+          strand.moveTo(side * 4, root);
+          strand.bezierCurveTo(
+            tipX * 0.75,
+            root + (j === 0 ? -23 : 20) * extend,
+            tipX * 0.55,
+            tipY + 21 * sin(phase) * extend,
+            tipX,
+            tipY,
+          );
+          line(strand, ink, 5.6);
+          line(strand, "#512976", 3.7);
+          line(strand, "#ba71f8", 1.1);
+          joint(
+            tipX,
+            tipY,
+            atan2(-21 * sin(phase) * extend, tipX * 0.45),
+            extend,
+            extend,
+          );
+          paint("M-2 2L0 -3L7 -1L10 -4L8 1L3 3Z", "#ab4dff", ink, 1.1);
+          flat("M0 -1L6 0L2 1Z", "#fff2ff");
+          c.restore();
+        }
+      }
+    }
+    function corkscrew(front) {
+      if (drive < 0.03) return;
+      joint(0, 0, -tilt);
+      const strand = new Path2D();
+      for (let i = 0; i <= 36; i++) {
+        const a = (i / 36 + (front ? 0 : 1)) * PI;
+        const x = cos(a) * 41 * drive;
+        const y = sin(a) * 12 * drive + sin(2 * a + 12 * k) * 10 * drive;
+        strand.lineTo(x, y);
+      }
+      line(strand, "#421268", 3 * drive);
+      line(strand, front ? "#ebccff" : "#ac52fd", 1.3 * drive);
       c.restore();
     }
     joint(
       -0.6 + drift * 1.1 - 4 * wind,
-      -36 + 2 * drift - 2 * up - 3 * down + 1.5 * swim + 4 * landing - 2 * apex,
+      -36 +
+        2 * drift -
+        2 * up -
+        3 * down +
+        1.5 * swim +
+        4 * landing -
+        2 * apex -
+        (rift ? 10 * drive : twist * 5),
       tilt,
     );
+    if (rift) tendrils();
+    if (spiral) corkscrew(false);
     arm(false);
     tail();
     // Mantle, folded cloak seam, shoulder and floating Omnitrix.
@@ -584,7 +806,26 @@
     line("M-6.2 10.7 L-3.1 12.1 L-1.8 15.1 L-.6 15.6", night, 0.55);
     badge(3.9, 3.5, 3.6, 0.14);
     arm(true);
-    joint(2, -19, -0.05 + 0.1 * wave - 0.24 * dive - 0.16 * up);
+    if (shroud && dive > 0.02) {
+      for (const side of [-1, 1]) {
+        joint(side * 5, -13, 0.16 * side, side * dive, dive);
+        paint(
+          "M0 -2Q24 -8 19 20L15 12L14 28L8 18L5 34Q-1 20 0 -2Z",
+          cloth,
+          ink,
+          1.25,
+        );
+        flat("M0 4Q10 -3 15 6L7 4L10 18L4 11L4 20Q1 14 0 4Z", "#7d719a");
+        line("M2 0L8 1L10 6L14 10", "#e9d5ff", 1.4);
+        c.restore();
+      }
+    }
+    if (spiral) corkscrew(true);
+    joint(
+      2,
+      -19,
+      -0.05 + 0.1 * wave - 0.24 * dive - 0.16 * up + (rift ? 0.27 * dive : 0),
+    );
     paint(
       "M-6 5 C-4 1 -6 -4 -3 -9 Q-.7 -13.1 4.1 -11.1 Q8 -9.2 8 -3.6 C8 .2 6.8 1.6 6.4 5.1 L4.6 8 L1.8 6.7 L-2 4.1 L-5.6 6Z",
       cloth,

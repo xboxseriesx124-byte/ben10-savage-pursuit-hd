@@ -13,7 +13,9 @@
     return max(0, (layered ? -1 : 1) * sin(angle));
   }
   let c, t, s, q, w, move, jump, fall, air, strike, wind, hurt, idle;
-  let focused, weak, lookY;
+  let focused, weak, lookY, moveId, recoil, reach;
+  const smooth = (v) => (v < 0 ? 0 : v > 1 ? 1 : v * v * (3 - 2 * v));
+  const mix = (a, b, weight) => a + (b - a) * weight;
   function path(d, f, b = K, n = w) {
     let p = paths.get(d);
     if (!p) {
@@ -112,20 +114,21 @@
     pop();
   }
   function rearLeg(x, y, near) {
-    const brace = layered && !air ? 0 : strike,
+    const brace = moveId === 4 ? strike : layered && !air ? 0 : strike,
       a = gait + (near ? 0 : PI) + 0.83,
       lift = footLift(a) * move,
       step = cos(a) * move;
     const kneeX = x + 5 + step * 6 + air * 2,
       kneeY = y + 8 - lift * 4 - air * 3;
     const heelX = kneeX - 11 + step * 6 - brace * 8,
-      heelY = kneeY + 6 - lift * 2 + air;
+      heelY = kneeY + 6 - lift * 2 + air - (moveId === 4 ? 6 * brace : 0);
     const fx =
         (near ? -33 : -18) +
         step * (layered ? 16.71 : 13) -
         9 * brace -
         7 * jump,
-      fy = -5 - lift * 8 - air * (near ? 6 : 3) - brace * 5;
+      fy =
+        -5 - lift * 8 - air * (near ? 6 : 3) - brace * (moveId === 4 ? 16 : 5);
     link(kneeX, kneeY, heelX, heelY);
     path("M-2 -3L5 -3L11 -2L12 3L6 3L-2 4Z", near ? orange : rust);
     fill("M0 2L6 1L10 -1L10 2L4 2Z", rust);
@@ -156,10 +159,9 @@
           ? 0
           : 0.12 * strike,
       raise = near ? wind : layered && !air ? 0 : wind * 0.3;
-    const ex =
-        x + (near ? -2 : 10) + step * 9 + slash * 17 - raise * 7 + air * 5,
+    let ex = x + (near ? -2 : 10) + step * 9 + slash * 17 - raise * 7 + air * 5,
       ey = y + 13 - 4 * lift - 2 * slash - 1.6 * raise + air;
-    const fx =
+    let fx =
         (near ? 14 : 27) +
         step * (layered ? 16.71 : 15) +
         44 * slash -
@@ -172,6 +174,53 @@
         air * (near ? 7 : 4) -
         slash * (17 - 24 * (q - 0.32)) -
         raise * 4;
+    let rake = 0;
+    if (moveId) {
+      // The claws strike in alternating planes. Only the leaping special
+      // releases both rear feet. Ordinary strikes retain a planted limb.
+      let weight = strike;
+      let u, v, elbow;
+      const follow = smooth((q - 0.23) / 0.41);
+      if (moveId === 1) {
+        weight = near ? strike : 0;
+        u = 54;
+        v = -32 + 21 * follow;
+        elbow = 10;
+        rake = 0.8;
+      } else if (moveId === 2) {
+        u = near ? 21 : 58;
+        v = near ? -7 : -21;
+        elbow = 8;
+        rake = near ? 0 : 0.43;
+        if (near && !air) weight *= 1 - move * 0.42;
+      } else if (moveId === 3) {
+        u = 55;
+        v = near ? -14 - 15 * follow : -41 + 24 * follow;
+        elbow = near ? 13 : 4;
+        rake = 0.87;
+      } else {
+        u = (near ? 56 : 61) - 8 * recoil;
+        v = (near ? -20 : -38) + 6 * recoil;
+        elbow = near ? 16 : 6;
+        rake = 1;
+      }
+      if (moveId !== 1 && near) {
+        // Start blends from the unextended gait, before the default
+        // swipe. Avoid overextending the forearm twice on recovery.
+        fx -= 44 * slash;
+        fy += slash * (17 - 24 * (q - 0.32));
+        ex -= slash * 17;
+        ey += slash * 2;
+      }
+      const lift = (near ? -1 : 1) * wind;
+      fx = mix(fx, u, weight) + lift * 4;
+      fy =
+        mix(fy, v - 3 * air, weight) -
+        (near ? (moveId === 2 ? 3 : moveId === 3 ? 8 : 13) : 5) * wind;
+      ex = mix(ex, (u + x) * 0.5 - 5, weight);
+      ey = mix(ey, (v + y) * 0.5 + elbow, weight) - (near ? 6 : 1) * wind;
+      rake *= weight;
+    }
     link(x, y, ex, ey);
     path(
       "M-4 -5L2 -8L8 -5L11 -3L13 4L8 7L3 7L-2 9L-2 6L-5 5Z",
@@ -197,10 +246,33 @@
     talons(
       fx,
       fy,
-      0.26 * lift + 0.28 * air - 0.48 * slash + raise * 0.3,
+      0.26 * lift +
+        0.28 * air -
+        (moveId ? 0.56 * rake : 0.48 * slash) +
+        raise * 0.3,
       near,
       true,
     );
+    if (rake > 0.03) {
+      const up = moveId === 3 && near;
+      const trailing = moveId === 4;
+      at(
+        fx + 9,
+        fy + (trailing ? 2 : -3),
+        trailing ? -0.19 : up ? 0.62 : -0.34,
+        rake,
+        up ? -rake : rake,
+      );
+      for (let i = 0; i < 3; i++) {
+        at(3 * i, -2 * i, 0, 1 - 0.13 * i, 1 - 0.11 * i);
+        const arc = trailing
+          ? "M-25 -3Q-5 -3 8 -2L9 0Q-4 -1 -25 -3Z"
+          : "M-14 -26Q7 -14 7 -1L10 1Q10 -13 -14 -26Z";
+        fill(arc, i === 1 ? ivory : sun);
+        pop();
+      }
+      pop();
+    }
     if (near) {
       at(x, y, -0.22 + 0.22 * step - 0.42 * slash);
       path("M-8 -6L-4 -11L5 -9L9 -4L7 2L3 5L-7 3Z", K);
@@ -214,6 +286,13 @@
       0.049 * (1 + idle) +
       strike * 0.31 +
       0.2 * wind +
+      (moveId === 3
+        ? 0.51 * wind - 0.3 * recoil
+        : moveId === 4
+          ? 0.34 * strike
+          : moveId === 2
+            ? 0.18 * strike
+            : 0) +
       0.13 * air +
       0.45 * hurt +
       (focused ? 0.17 * (1 - strike) : 0) +
@@ -274,20 +353,35 @@
   }
   function vulpimancer() {
     w = 1.64;
-    const x = 8 * strike - 4 * wind - hurt * 3,
+    const blitz = moveId === 4,
+      maul = moveId === 3,
+      lunge = moveId === 2;
+    const x =
+        (blitz ? 13 : lunge ? 15 : 8) * strike -
+        (blitz ? 11 : 4) * wind -
+        hurt * 3 -
+        3 * recoil,
       y =
         -29 +
         3 * land -
         2.5 * apex +
         idle * 0.95 +
         move * 2.25 * sin(2 * gait) +
-        wind * 3 -
-        strike * 3 -
+        wind * (blitz ? 8 : maul ? -4 : 3) -
+        strike * (blitz ? 10 : lunge ? -2 : maul ? 7 : 3) +
+        (maul ? 1.8 : 4) * recoil -
         jump * 2 +
         hurt * 3;
     rearLeg(x - 16, y + 6, false);
     foreLeg(x + 12, y - 2, false);
-    at(x, y, -0.12 * jump + 0.09 * fall + hurt * 0.14);
+    at(
+      x,
+      y,
+      -0.12 * jump +
+        0.09 * fall +
+        hurt * 0.14 +
+        (blitz ? -0.16 : lunge ? 0.11 : maul ? 0.08 : 0) * strike,
+    );
     path(
       "M-31 11L-29 3L-24 -2L-26 -5L-16 -4L-17 -7L-11 -7L-12 -10L-4 -11L-6 -14L4 -13L2 -16L12 -13L18 -13L25 -3L21 10L12 15L-3 12L-11 9L-21 13Z",
       orange,
@@ -304,11 +398,15 @@
     pop();
     rearLeg(x - 23, y + 6, true);
     at(
-      x + 22.8 + 1.4 * idle + 2 * strike,
-      y - 5 + idle * 0.48 + hurt,
+      x + 22.8 + 1.4 * idle + (lunge || maul ? 6 : 2) * strike,
+      y -
+        5 +
+        idle * 0.48 +
+        hurt +
+        (maul ? 2 * recoil - 6 * wind : blitz ? -3 * strike : 0),
       -0.09 * idle -
         0.15 * jump -
-        0.17 * strike +
+        (maul ? 0.25 - 0.64 * recoil : lunge ? -0.21 : 0.17) * strike +
         0.14 * fall +
         0.33 * lookY -
         0.43 * hurt +
@@ -408,12 +506,85 @@
     line("M2.4 2L6 4", K, 0.63);
     pop();
   }
+  function lash(x, y, near, grow) {
+    if (grow <= 0.01) return;
+    // Each thorn, highlight and terminal blade follows one cubic spine.
+    // The lower attack starts just off the ground, then climbs in an arc.
+    const bloom = moveId === 4,
+      rising = moveId === 2,
+      double = moveId === 3;
+    const side = near ? 1 : -1;
+    const sweep = smooth((q - 0.19) / 0.29);
+    const lift = rising
+      ? -10 - 84 * sweep
+      : double
+        ? -42 + side * (37 - 67 * sweep)
+        : -40;
+    const floorTip = bloom ? -side * 53 : reach - 8;
+    const tx = mix(x, floorTip, grow),
+      ty = mix(y, bloom ? -2 : lift, grow);
+    const bend = sin((q - 0.15) * PI * 3);
+    const h1 = bloom ? -side * 8 : 23,
+      h2 = bloom ? side * 13 : -43;
+    const v1 = bloom ? -13 : rising ? 24 : double ? side * 17 : -24 * bend;
+    const v2 = bloom ? -29 : rising ? 18 : double ? side * 29 : 20 * bend;
+    const bx = x + h1 * grow,
+      by = y + v1 * grow,
+      dx = tx + h2 * grow,
+      dy = ty + v2 * grow;
+    c.save();
+    c.globalAlpha *= smooth(grow / 0.42);
+    c.beginPath();
+    c.moveTo(x, y);
+    c.bezierCurveTo(bx, by, dx, dy, tx, ty);
+    for (const [weight, col] of [
+      [7.1, K],
+      [4.7, near ? jade : g3],
+      [2.9, near ? g1 : jade],
+      [1, near ? g2 : g1],
+    ]) {
+      c.lineWidth = weight * (0.5 + 0.5 * grow);
+      c.strokeStyle = col;
+      c.stroke();
+    }
+    const count = bloom ? 3 : 6;
+    for (let n = 1; n <= count + 1; n++) {
+      const u = n / (count + 1),
+        v = 1 - u;
+      const X =
+        v * v * v * x +
+        3 * v * v * u * bx +
+        3 * v * u * u * dx +
+        u * u * u * tx;
+      const Y =
+        v * v * v * y +
+        3 * v * v * u * by +
+        3 * v * u * u * dy +
+        u * u * u * ty;
+      const angle = atan2(
+        v * v * (by - y) + 2 * v * u * (dy - by) + u * u * (ty - dy),
+        v * v * (bx - x) + 2 * v * u * (dx - bx) + u * u * (tx - dx),
+      );
+      at(X, Y, angle, grow, grow * (n % 2 ? -1 : 1));
+      if (n <= count) {
+        path("M-3 -2L-5 -8L2 -2", near ? g2 : g1, K, 1);
+      } else if (!bloom) {
+        path("M-8 0L-2 -5L11 0L-2 5Z", g1, K, 1.2);
+        fill("M-4 0L-2 -4L9 0Z", cream);
+        line("M-7 0L7 0", jade, 1);
+      } else {
+        oval(-2, 0, 2, 7, g2);
+      }
+      pop();
+    }
+    c.restore();
+  }
   function vineArm(x, y, near) {
     const side = near ? -1 : 1,
       armBlend = near ? 1 - 0.96 * shotEase : 1,
       step = armBlend * move * cos(gait) * side,
       grow = near ? strike * (1 - 0.89 * wind) : 0;
-    const ex =
+    let ex =
         x +
         side * 9 -
         step * 8 -
@@ -436,6 +607,46 @@
         12 * grow -
         7 * wind -
         armBlend * air * 7;
+    const bloom = moveId === 4,
+      rising = moveId === 2,
+      double = moveId === 3;
+    const active = near || double || bloom;
+    const sweep = smooth((q - 0.19) / 0.29);
+    if (moveId) {
+      if (active) {
+        const side = near ? 1 : -1;
+        const tx = bloom ? -side * (27 + 5 * recoil) : near ? 23 : 34;
+        const ty = bloom
+          ? -17
+          : rising
+            ? -24 - 38 * sweep
+            : double
+              ? -43 + side * (14 - 24 * sweep)
+              : -35;
+        ex = mix(ex, (tx + x) * 0.5 - 3, strike);
+        ey = mix(ey, (ty + y) * 0.5 + 6, strike);
+        fx = mix(fx, tx, strike);
+        fy = mix(fy, ty, strike);
+        if (bloom) {
+          ey -= 9 * wind;
+          fy -= 20 * wind;
+          fx -= side * 8 * wind;
+        } else if (rising) {
+          ey += 12 * wind;
+          fy += 17 * wind;
+          fx += 4 * wind;
+        } else if (double) {
+          ey -= 4 * wind;
+          fy -= 10 * wind;
+          fx -= side * 12 * wind;
+        }
+      } else {
+        ex -= 17 * strike;
+        ey += 7 * strike;
+        fx -= 36 * strike;
+        fy += 3 * strike;
+      }
+    }
     link(x, y, ex, ey);
     path(
       "M-3 -2L-1 -4L5 -3.54L10 -1.87L11 1.5L4 2.82L0 3Z",
@@ -456,7 +667,14 @@
     fill("M1 -.9L4 1L9 -.63L6 1.41L2 2Z", g3);
     line("M1 -1.69L4 -.45L7 -.51", g2, 0.75);
     pop();
-    vineHand(fx, fy, 0.62 + step * 0.37 - grow * 0.69 + wind * 0.54, near);
+    const turn = 0.62 + step * 0.37 - grow * 0.69 + wind * 0.54;
+    if (moveId && active) lash(fx, fy, near, strike);
+    vineHand(
+      fx,
+      fy,
+      moveId && active ? mix(turn, atan2(fy - ey, fx - ex), strike) : turn,
+      near,
+    );
     eye(fx, fy, 1.74, 1.92, 0);
   }
   function trapHalf(x, y, side, turn) {
@@ -484,14 +702,22 @@
   }
   function florauna() {
     w = 1.42;
-    const x = -1 + strike * 4 - wind * 4 + move * 1.68 + idle * 0.73 - 2 * hurt,
+    const bloom = moveId === 4;
+    const x =
+        -1 +
+        strike * (bloom ? 0 : 4) -
+        wind * 4 +
+        move * 1.68 +
+        idle * 0.73 -
+        2 * hurt,
       y =
         -29 +
         3 * land -
         2.5 * apex +
         idle * 1.25 +
         1.32 * (layered ? sin(gait * 2) : sin(t * 21)) * move +
-        wind * 3 +
+        wind * (bloom ? -4 : 3) +
+        (bloom ? 6 : moveId === 2 ? -3 : 0) * strike +
         hurt * 2;
     for (let i = 0; i < 5; i++) root(x, y, i);
     vineArm(x + 7, y - 14, false);
@@ -503,8 +729,18 @@
     fill("M-9 -11L-4 -12L0 -8L2 -10L8 -12L3 -6L3 -.5L1 3L-4 1L-5 -6Z", jade);
     fill("M-6 -10L1 -7L7 -11L4 -4L1 6L-2 -3Z", g2);
     line("M-4 -6L-2 -5M-4 -4L-2 -3M5 -7L3 -6", g3, 0.74);
-    trapHalf(6, -13, 0.88, 0.29 + idle * 0.07 - 0.31 * strike);
-    trapHalf(-5, -13, -1.05, -0.19 - idle * 0.08 + 0.39 * strike);
+    trapHalf(
+      6,
+      -13,
+      0.88,
+      0.29 + idle * 0.07 - (bloom ? -0.56 : 0.31) * strike,
+    );
+    trapHalf(
+      -5,
+      -13,
+      -1.05,
+      -0.19 - idle * 0.08 + (bloom ? -0.69 : 0.39) * strike,
+    );
     path("M-10 -17L1 -11L10 -17L6 -10L1 -7L-6 -10Z", cream, K, 1.04);
     at(
       2.2,
@@ -575,6 +811,20 @@
       s === "attack"
         ? sin(PI * Math.pow(max(0, (q - 0.108) / 0.892), 0.52))
         : 0;
+    moveId = s === "attack" ? (motion?.special ? 4 : motion?.combo || 0) : 0;
+    reach = motion?.reach || 184;
+    recoil = 0;
+    if (moveId) {
+      const hit = moveId === 4 ? 0.4 : 0.25;
+      const settle = moveId === 4 ? 0.74 : 0.5;
+      wind = sin(PI * smooth(q / hit));
+      strike =
+        smooth((q - 0.42 * hit) / (0.58 * hit)) *
+        (1 - smooth((q - settle) / (1 - settle)));
+      if (id === 5 && moveId === 4)
+        strike *= 1 - 0.09 * sin(PI * smooth((q - hit) / 0.21));
+      recoil = sin(PI * smooth((q - hit) / 0.21));
+    }
     shotEase = layered ? max(wind, strike) : 0;
     c.save();
     if (land) c.scale(1 + 0.034 * land, 1 - 0.067 * land);

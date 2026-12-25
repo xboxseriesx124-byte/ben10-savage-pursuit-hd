@@ -126,6 +126,7 @@
       G.player.activeActionPlayer();
     }
     Omni.cancelRoll(hero);
+    AlienMoves.reset(hero);
     hero.previous = hero.form;
     hero.form = index;
     hero.change = Omnitrix.active ? 0.075 : 0.27;
@@ -601,7 +602,10 @@
       c.fill();
     }
     c.restore();
-    if (!G.activePanelChange) Combat.counter(c, hero, 600);
+    if (!G.activePanelChange) {
+      Combat.counter(c, hero, 600);
+      AlienDisplay.hud(c, hero, forms[hero.form], 600, 400);
+    }
     if (
       !G.activePanelChange &&
       !G.pause &&
@@ -659,6 +663,9 @@
     },
     get finishing() {
       return !!hero?.cinema;
+    },
+    get skill() {
+      return hero && AlienMoves.status(hero, forms[hero.form].id);
     },
     get canRoll() {
       return !!(hero && hero.form === 0 && hero.ground);

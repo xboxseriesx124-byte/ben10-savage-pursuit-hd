@@ -94,6 +94,107 @@ window.paintSetA = (() => {
     return x * x * (3 - 2 * x);
   }
   const mix = (a, b, u) => a + (b - a) * u;
+  // Hip height and trunk tilt at anticipation and contact. Each attack
+  // settles back into the current gait, including during a jump.
+  const stances = {
+    6: [
+      [2, -0.15, 1, 0.16],
+      [7, 0.2, -1, -0.09],
+      [3, -0.23, 2, 0.26],
+      [-1, -0.17, 10, 0.53],
+    ],
+    7: [
+      [5, 0.35, 5, 0.94],
+      [5, 0.7, 13, 0.78],
+      [7, 0.51, 6, 1.18],
+      [10, 0.48, 4, 1.02],
+    ],
+    8: [
+      [2, -0.18, 3, 0.21],
+      [6, 0.26, -1, -0.12],
+      [-2, -0.19, 7, 0.42],
+      [-1, -0.09, 12, 0.55],
+    ],
+  };
+  // Map contact points into the tilted shoulder frame so the hands can
+  // still plant against the ground as the body follows through.
+  function local(m, x, y) {
+    const h = y - m.hip;
+    return [
+      x * cos(m.lean) + h * sin(m.lean),
+      h * cos(m.lean) - x * sin(m.lean),
+    ];
+  }
+  function combatPose(m, q, move) {
+    if (!move || !stances[m.id][move - 1]) return;
+    const special = move === 4,
+      hit = special ? 0.4 : 0.27,
+      ready = hit * (special ? 0.56 : 0.46),
+      recover = m.id === 7 ? 0.72 : special ? 0.59 : move === 3 ? 0.47 : 0.38,
+      cock = smooth(q / ready),
+      rise = smooth((q - ready) / (hit - ready)),
+      wind = cock * (1 - rise),
+      drive = rise * smooth((1 - q) / (1 - recover)),
+      arc = 4 * rise * (1 - rise);
+    const [prep, angle, depth, tilt] = stances[m.id][move - 1];
+    m.hip += prep * wind + depth * drive;
+    m.lean = mix(m.lean, angle, wind);
+    m.lean = mix(m.lean, tilt, drive);
+    Object.assign(m, {
+      move,
+      wind,
+      drive,
+      arc,
+      shot: drive,
+      dash: m.id === 7 ? drive : 0,
+      gleam: smooth(q / ready) * smooth((0.76 - q) / 0.26),
+      q,
+    });
+  }
+  // Blend each wrist from locomotion to windup, then contact. A curved
+  // path keeps striking hands clear of the face and ribcage.
+  function stroke(m, X, Y, start, finish, cx = 0, cy = 0) {
+    const w = m.wind,
+      d = m.drive;
+    // Bow the path around the shoulder during the transition to locomotion.
+    // Linear interpolation can drive the wrist through the shoulder and flip
+    // the elbow when a running arm starts on the opposite side.
+    const curve = 4 * (w + d) * (1 - w - d),
+      side = Math.sign(start[0]);
+    return [
+      X * (1 - w - d) +
+        start[0] * w +
+        finish[0] * d +
+        cx * m.arc +
+        curve * side * 10,
+      Y * (1 - w - d) +
+        start[1] * w +
+        finish[1] * d +
+        cy * m.arc +
+        curve * (m.id === 8 && m.move === 2 ? 11 : 7),
+    ];
+  }
+  function wrist(m, sx, sy, X, Y, reach, clearance) {
+    const dx = X - sx,
+      dy = Y - sy;
+    const scale = mix(
+      1,
+      Math.min(1, reach / (hypot(dx, dy) || 1)),
+      smooth(4 * (m.wind + m.drive)),
+    );
+    X = sx + dx * scale;
+    Y = sy + dy * scale;
+    if (!m.air) {
+      const spill =
+        (m.hip + X * sin(m.lean) + Y * cos(m.lean) + clearance) *
+        smooth(4 * (m.wind + m.drive));
+      if (spill > 0) {
+        X -= spill * sin(m.lean);
+        Y -= spill * cos(m.lean);
+      }
+    }
+    return [X, Y];
+  }
   function thigh() {
     p("M-4 -2Q0 -5 4 -2Q7 3 3.5 11L3 15H-3L-5 6Z", navy);
     f("M-4 -1L-2 0L-2 8L2 13L-2 14L-5 4Z", ink);
@@ -123,7 +224,8 @@ window.paintSetA = (() => {
   }
   function diamondArm(side, m) {
     const far = side === 1,
-      a = far ? m.shot : 0;
+      blade = m.move === 2 ? true : far && m.move !== 4,
+      a = blade ? m.shot : 0;
     const sx = far ? 11 : -11,
       sy = -23;
     let X = far ? 21 : -19,
@@ -141,12 +243,51 @@ window.paintSetA = (() => {
       X = side * 16 - 5;
       Y = -11;
     }
-    X = mix(X, far ? 34 : -19, a) - m.wind * 5;
-    Y = mix(Y, far ? -17 : -5, a) + 1.4 * m.breath;
-    if (!far) {
-      X -= m.shot * 4;
-      Y -= m.shot * 6;
+    switch (m.move) {
+      case 1:
+        [X, Y] = far
+          ? stroke(m, X, Y, [18, -15], [34, -17], 5, -4)
+          : stroke(m, X, Y, [-26, -9], [-20, -18], -3);
+        break;
+      case 2:
+        [X, Y] = far
+          ? stroke(m, X, Y, [24, -31], [34, -12], 6, 4)
+          : stroke(m, X, Y, [-17, -2], [13, -19], 11, 2);
+        break;
+      case 3:
+        [X, Y] = far
+          ? stroke(m, X, Y, [18, -7], local(m, 37, -35), 7, -4)
+          : stroke(m, X, Y, [-25, -18], [7, -13], -8, 8);
+        break;
+      case 4:
+        [X, Y] = stroke(
+          m,
+          X,
+          Y,
+          [side * 25, -38],
+          local(m, far ? 38 : -8, -5),
+          side * 12,
+          -1,
+        );
+        break;
+      default:
+        X = mix(X, far ? 34 : -19, a) - m.wind * 5;
+        Y = mix(Y, far ? -17 : -5, a) + 1.4 * m.breath;
+        if (!far) {
+          X -= m.shot * 4;
+          Y -= m.shot * 6;
+        }
     }
+    if (m.move)
+      [X, Y] = wrist(
+        m,
+        sx,
+        sy,
+        X,
+        Y,
+        m.move === 4 ? 40 : 28,
+        m.move === 4 ? 5 : 7,
+      );
     const [ex, ey] = hinge(sx, sy, X, Y, 11, 13, -1);
     segment(sx, sy, ex, ey, 1, () => {
       p("M-5 -1L2 -4L6 2L4 13L0 16L-4 13L-6 5Z", jade);
@@ -154,8 +295,34 @@ window.paintSetA = (() => {
       f("M3 0L5 3L3 10L2 5L-3 3Z", mint);
     });
     segment(ex, ey, X, Y, 1, stoneForearm);
+    if (m.move === 4 && m.gleam > 0.02) {
+      at(X, Y, m.q * 2, m.gleam, m.gleam);
+      e(0, 0, 11, 11, "#3bfec341", mint, 0.94);
+      for (let j = 0; j < 4; j++) {
+        c.rotate(pi / 2);
+        p("M-2 -9L0 -15L2 -9L0 -5Z", mint, sea, 0.72);
+        f("M-1 -10L0 -14L0 -6Z", spark);
+      }
+      pop();
+    }
     at(X, Y, Math.atan2(ex - X, Y - ey));
-    if (a > 0.35) {
+    if (m.move === 1 && far && m.gleam > 0) {
+      for (const s of [-1, 1]) {
+        at(s * 2.4, 0, -s * 0.48, m.gleam, m.gleam);
+        p("M-2 0L-.8 10L2 5L2 -1Z", jade, ink, 0.83);
+        f("M-1 1L-1 9L1 2Z", spark);
+        pop();
+      }
+    }
+    if (m.move === 3 && far && m.gleam > 0.08) {
+      at(0, -6, 0, 1, m.gleam * (0.43 + 0.57 * m.drive));
+      p("M-5 2L-8 -4L-5 14L0 36L6 9L5 0L1 -4Z", jade);
+      f("M0 36L1 10L5 1L5 9Z", sea);
+      f("M-6 -1L-4 12L0 33L-1 10Z", mint);
+      l("M-4 1L-1 10L0 26", spark, 1.32);
+      l("M-5 11L0 8L5 10", sea, 0.74);
+      pop();
+    } else if (a > 0.35) {
       at(0, -2, 0, 1, a);
       p("M-4 -2L.5 -5L4 -1L3 8L1 6L0 12L-4 7Z", jade);
       f("M-4 -1L.5 -4L0 11L-1 3L-3 6Z", mint);
@@ -179,7 +346,14 @@ window.paintSetA = (() => {
   }
   function diamond(m) {
     for (const side of [1, -1]) {
-      at(side * 8, -25, side * 0.44 + 0.08, side, 1);
+      const flare = m.move === 4 ? m.gleam : 0;
+      at(
+        side * 8,
+        -25,
+        side * (0.44 + 0.23 * flare) + 0.08,
+        side,
+        1 + 0.51 * flare,
+      );
       p("M-3 1L-2 -10L1 -23L4 -11L4 0Z", jade);
       f("M-2.5 0L-.4 -3L1 -22L-2 -10Z", mint);
       f("M.2 -2L2 -13L4 -10L3 1Z", sea);
@@ -294,21 +468,115 @@ window.paintSetA = (() => {
       X = side * (lower ? 19 : 30) - 6;
       Y -= lower ? 9 : 13;
     }
-    if (far) {
-      X = mix(X, lower ? 41 : 51, phase) - 6 * m.wind;
-      Y = mix(Y, lower ? -18 : -34, phase) - 3 * m.wind;
+    if (m.move === 1) {
+      if (far) {
+        const d = lower
+          ? smooth((m.q - 0.22) / 0.16) * smooth((1 - m.q) / 0.38)
+          : m.drive * smooth((0.78 - m.q) / 0.43);
+        [X, Y] = stroke(
+          { ...m, drive: d },
+          X,
+          Y,
+          lower ? [20, -12] : [24, -22],
+          lower ? [38, -19] : [48, -33],
+          3,
+        );
+      } else {
+        [X, Y] = stroke(
+          m,
+          X,
+          Y,
+          lower ? [-23, 4] : [-34, -19],
+          lower ? [-11, 1] : [-31, -17],
+          -5,
+        );
+      }
+    } else if (m.move === 2) {
+      if (far) {
+        [X, Y] = stroke(
+          m,
+          X,
+          Y,
+          lower ? [18, -6] : [27, -37],
+          lower ? [25, 0] : [24, -42],
+          6,
+        );
+      } else {
+        const follow =
+          smooth((m.q - 0.25) / 0.23) * smooth((0.87 - m.q) / 0.24);
+        sx += m.drive * (lower ? 9 : 11);
+        [X, Y] = stroke(
+          m,
+          X,
+          Y,
+          lower ? [-20, 4] : [-35, -11],
+          lower ? [23, -7 - follow * 6] : [31, -25 - follow * 8],
+          8,
+          11,
+        );
+      }
+    } else if (m.move === 3) {
+      [X, Y] = lower
+        ? stroke(m, X, Y, [side * 19, -16], [side * 26, -5], side * 3)
+        : stroke(
+            m,
+            X,
+            Y,
+            [side * 20, -56],
+            local(m, far ? 51 : 24, far ? -18 : -18),
+            far ? 18 : 23,
+            -4,
+          );
+    } else if (m.move === 4) {
+      const hand = lower ? (far ? 22 : -1) : far ? 43 : -24;
+      [X, Y] = stroke(
+        m,
+        X,
+        Y,
+        lower ? [side * 34, -27] : [side * 19, -58],
+        local(m, hand, lower ? -4.5 : -6),
+        side * (lower ? 8 : 17),
+        -5,
+      );
     } else {
-      X -= m.wind * 3 + phase * 4;
-      Y += m.wind * 3 - phase * (lower ? 10 : 6);
+      if (far) {
+        X = mix(X, lower ? 41 : 51, phase) - 6 * m.wind;
+        Y = mix(Y, lower ? -18 : -34, phase) - 3 * m.wind;
+      } else {
+        X -= m.wind * 3 + phase * 4;
+        Y += m.wind * 3 - phase * (lower ? 10 : 6);
+      }
+      Y += m.breath * (lower ? 0.75 : 1.4);
     }
-    Y += m.breath * (lower ? 0.75 : 1.4);
     const size = lower ? 0.84 : 1.07,
       len = 13.5 * size;
+    if (m.move)
+      [X, Y] = wrist(
+        m,
+        sx,
+        sy,
+        X,
+        Y,
+        (m.move === 4 ? 52 : 38) * size,
+        m.move === 4 ? (lower ? 4.5 : 6) : 7,
+      );
     const [ex, ey] = hinge(sx, sy, X, Y, len, 16 * size, far && lower ? 1 : -1);
     segment(sx, sy, ex, ey, size, muscle);
     segment(ex, ey, X, Y, size, redForearm);
     at(X, Y, Math.atan2(ex - X, Y - ey), size, size);
+    if (m.move === 4 && m.gleam > 0.01) {
+      at(0, 2, -m.q * 2, m.gleam, m.gleam);
+      e(0, 0, 10.8, 10.8, "#ff4b2c45");
+      l("M-9 0A9 9 0 0 1 6 -7M9 -2A9 9 0 0 1 -4 8", scarlet, 1.6);
+      l("M-7.7 -1A8 8 0 0 1 2 -7M8 1A8 8 0 0 1 2 7.8", gold, 1);
+      pop();
+    }
     glove();
+    if (m.move === 4 && m.gleam > 0.2) {
+      at(0, 2, 0, m.gleam, m.gleam);
+      l("M-4 1L-1 2L4 0", gold, 1.25);
+      pop();
+    }
     pop();
     if (!lower) {
       at(sx, sy, -side * 0.56, side, 1);
@@ -404,7 +672,11 @@ window.paintSetA = (() => {
       const y =
         -1 +
         (1 - power) * sin(u * 4.8) * 9 +
-        u * sin(m.t * 6 - u * 5) * 4 -
+        u * sin(m.t * 6 - u * 5) * 4 +
+        (m.move === 2 ? -13 : m.move === 3 ? 8 : m.move === 4 ? -5 : 0) *
+          m.dash *
+          u *
+          u -
         u * (m.air ? 9 : 1);
       const theta = Math.atan2(
         y - (i ? sides[0][i - 1].cy : 0),
@@ -472,8 +744,28 @@ window.paintSetA = (() => {
       X = side * 17 - 4;
       Y = -15;
     }
-    X = mix(X, far ? 1 : -24, m.dash);
-    Y = mix(Y, far ? 4 : -10, m.dash) + m.breath;
+    if (m.move === 1) {
+      [X, Y] = far
+        ? stroke(m, X, Y, [15, -21], local(m, 33, -20), 6)
+        : stroke(m, X, Y, [-19, -10], local(m, -14, -46), -7);
+    } else if (m.move === 2) {
+      [X, Y] = far
+        ? stroke(m, X, Y, [6, 4], local(m, 33, -13), 3, 1)
+        : stroke(m, X, Y, [-16, -6], [-29, -12], -5);
+    } else if (m.move === 3) {
+      [X, Y] = far
+        ? stroke(m, X, Y, [16, -19], local(m, 39, -22), 8, -3)
+        : stroke(m, X, Y, [-9, -8], local(m, 27, -16), 9, -1);
+    } else if (m.move === 4) {
+      const pump = 4 * cos(m.q * 22);
+      [X, Y] = far
+        ? stroke(m, X, Y, local(m, 25, -7), local(m, 35, -21 + pump), 5)
+        : stroke(m, X, Y, [-27, -17], local(m, -11, -38 + pump), -6);
+    } else {
+      X = mix(X, far ? 1 : -24, m.dash);
+      Y = mix(Y, far ? 4 : -10, m.dash) + m.breath;
+    }
+    if (m.move) [X, Y] = wrist(m, sx, sy, X, Y, 26, m.move === 2 ? 11 : 8);
     const [ex, ey] = hinge(sx, sy, X, Y, 10.4, 13, -1);
     segment(sx, sy, ex, ey, 0.76, () => {
       p("M-3 -1Q.5 -5 4 0L2.5 13L-2 15L-4 4Z", far ? blue : cyan);
@@ -485,7 +777,17 @@ window.paintSetA = (() => {
       f("M-3 -2L-.5 3L0 14L-1.4 12Z", blue);
       l("M1 2L2 4L1 9", ice, 0.78);
     });
-    at(X, Y, Math.atan2(ex - X, Y - ey));
+    at(
+      X,
+      Y,
+      Math.atan2(ex - X, Y - ey) - (m.move === 2 && far ? 0.39 * m.drive : 0),
+    );
+    if (m.move === 2 && far && m.drive > 0.04) {
+      at(0, 3, 0, m.drive, m.drive);
+      p("M-2 -2Q-8 7 -6 18L-3 5L1 19L2 4L7 14L4 -1Z", ice, blue, 0.84);
+      l("M-3 1L-5 12M0 1L1 14M3 1L6 10", white, 0.73);
+      pop();
+    }
     p("M-1.4 -1H1L3 2L3 6L1 3L.3 8L-.7 4L-2 7L-2.4 3Z", ink, ink, 0.62);
     l("M0 0L1 1L1 3", gray, 0.54);
     pop();
@@ -524,6 +826,12 @@ window.paintSetA = (() => {
       f("M1 -1.5L8 -1.5L9 .5L4 1.5Z", m.dash > 0.3 ? ice : lime);
       l("M4 -1L7 -1", white, 0.5);
       if (m.dash > 0.19) f("M-.8 -.45L9 -.1L6 .4L4 .39Z", white);
+      if (m.move === 4 && m.dash > 0.04) {
+        at(3, 0, -m.lean * 0.58, m.dash, m.dash);
+        f("M-29 0L0 -2L10 0L0 2Z", "#84f7ffab");
+        f("M-24 0L1 -.7L7 0L0 .9Z", white);
+        pop();
+      }
       pop();
     } else {
       const lid = (1 - 0.9 * m.squint) * (m.focus || m.weak ? 0.68 : 1);
@@ -564,8 +872,20 @@ window.paintSetA = (() => {
       X += side * m.shot * 3;
     }
     if (id === 7) {
-      X = mix(X, side * 16 - 11, m.dash);
-      Y -= m.dash * (side < 0 ? 7 : 0);
+      if (m.move === 2) {
+        X = mix(X, side > 0 ? 23 : -22, m.drive);
+        Y = mix(Y, side > 0 ? -5 : -7, m.drive);
+      } else if (m.move === 3) {
+        X = mix(X, side > 0 ? -6 : -30, m.drive);
+        Y = mix(Y, side > 0 ? -5 : -16, m.drive);
+      } else if (m.move === 4) {
+        const cycle = side * cos(m.q * 22);
+        X = mix(X, cycle * 22 - 6, m.drive);
+        Y = mix(Y, -5 - 15 * Math.max(0, side * sin(m.q * 22)), m.drive);
+      } else {
+        X = mix(X, side * 16 - 11, m.dash);
+        Y -= m.dash * (side < 0 ? 7 : 0);
+      }
     }
     const length = id === 7 ? (m.run ? 14.2 : 14.7) : id === 8 ? 16 : 14.6;
     const [kx, ky] = hinge(x, y, X, Y, length, length, 1);
@@ -588,6 +908,12 @@ window.paintSetA = (() => {
       l("M6 0L6 2M8 .5L8 2", wine, 0.64);
       l("M0 -1L5 0", scarlet, 0.77);
     } else {
+      if (m.move === 4 && m.gleam > 0.02) {
+        at(0, 0, m.q * 24, m.gleam, m.gleam);
+        e(0, 0, 7, 7, "#7bfbff40", cyan, 1);
+        l("M-5 0A5 5 0 0 1 4 -3M6 0A6 6 0 0 1 -1 6", ice, 1.8);
+        pop();
+      }
       e(0, 0.1, 4.3, 4.35, navy, ink, 1);
       at(0, 0.1, m.run || m.attack ? m.wheel : 0);
       e(0, 0, 2.2, 2.2, gray, ink, 0.8);
@@ -614,9 +940,10 @@ window.paintSetA = (() => {
         ? smooth((q - start) / (end - start)) *
           (1 - smooth((q - recovery) / (1 - recovery)))
         : 0;
-    const wind = attack ? sin(pi * Math.min(1, q / 0.25)) : 0;
-    const shot = pulse(0.12, 0.32, 0.58),
-      dash = pulse(0.08, 0.27, 0.71);
+    const move = attack && (motion?.special ? 4 : motion?.combo);
+    const wind = attack && !move ? sin(pi * Math.min(1, q / 0.25)) : 0;
+    const shot = move ? 0 : pulse(0.12, 0.32, 0.58),
+      dash = move ? 0 : pulse(0.08, 0.27, 0.71);
     const phase = motion?.phase ?? t * (id === 7 ? 22 : id === 8 ? 11.3 : 13.1);
     const breath = sin(t * 4.3 + id) * 0.61;
     const hurt = hit ? sin(pi * q) : 0;
@@ -674,15 +1001,29 @@ window.paintSetA = (() => {
       first: pulse(0.09, 0.28, 0.54),
       second: pulse(0.19, 0.4, 0.64),
     };
+    combatPose(m, q, move);
     if (id === 7) {
-      at(0, hip);
+      at(0, m.hip);
       tail(m);
       pop();
     }
     leg(1, m);
     leg(-1, m);
-    at(0, hip, lean);
+    at(0, m.hip, m.lean);
     e(0, -0.5, id === 7 ? 5.8 : 9, 5.5, navy, ink, 1.2);
+    if (m.move === 2 && m.id !== 7 && q > 0.18 && q < 0.56) {
+      const a = smooth((q - 0.18) / 0.1) * smooth((0.56 - q) / 0.2);
+      at(0, -24, (0.32 - q) * 3);
+      c.globalAlpha *= a;
+      if (id === 6) {
+        f("M8 34 Q29 23 31 -15 L34 -3 Q30 26 8 34Z", "#84f7ff9b");
+        l("M12 30Q30 17 31 -9", mint, 1.1);
+      } else {
+        f("M8 40 Q46 28 39 -6 L43 3 Q44 32 8 40Z", "#ff8f536b");
+        l("M9 40Q42 32 42 6", scarlet, 1.38);
+      }
+      pop();
+    }
     if (id === 6) diamond(m);
     else if (id === 7) speed(m);
     else four(m);

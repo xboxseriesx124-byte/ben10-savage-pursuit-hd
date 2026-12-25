@@ -1,7 +1,7 @@
 const { app, BrowserWindow, ipcMain, Menu, protocol, session, dialog, screen } = require('electron')
 const fs = require('node:fs')
 const path = require('node:path')
-const title = 'Ben 10 — Savage Pursuit HD 5.4 Experimental'
+const title = 'Ben 10 — Savage Pursuit HD 5.5 Experimental'
 const entry = 'game://local/index.html'
 
 app.setPath('userData', path.join(app.getPath('appData'), 'Ben10-SavagePursuit-Remaster'))

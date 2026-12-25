@@ -1,0 +1,65 @@
+"""Exercise the move list and special button in the signed Android package."""
+import mobile as m
+
+def check(mode,model):
+    m.btn("watch").tap()
+    m.tap('[data-live=list]')
+    m.wait('Frontier.mode==="choose"')
+    m.ms(120)
+    m.card(642,395)
+    m.wait('MoveList.open')
+    m.ms(180)
+    m.card(581,42)
+    m.ms(120)
+    m.card(106,319)
+    m.ms(460)
+    m.snap("moves-"+mode)
+    m.card(682,41)
+    m.wait('!MoveList.open')
+    m.ms(100)
+    m.card(92,131)
+    m.wait(f"{model}.form===1 && {model}.skill?.charge===1 && !Wrist.active")
+    m.wait("!document.querySelector('[data-pad=special]').hidden")
+    assert m.btn("special").get_attribute("aria-label")=="Solar Nova"
+    m.snap("power-"+mode)
+    m.btn("special").tap()
+    m.wait(f"{model}.skill.active")
+    m.wait(f"{model}.skill.time>5")
+    m.ms(60)
+    m.snap("nova-"+mode)
+    m.wait(f"!{model}.skill.active")
+    m.btn("special").tap()
+    m.ms(130)
+    assert m.ev(f"!{model}.skill.active && {model}.skill.charge<1")
+    m.touch("Start",m.center(m.btn("attack")))
+    m.wait(f"{model}.skill.step===3")
+    m.touch("End")
+    m.snap("chain-"+mode)
+    print(mode,'passed')
+
+m.load(960,540,1)
+try:
+    m.tap('#main [data-go=start]')
+    m.wait('Remaster.playable && A().onground && !document.querySelector("#pad").hidden')
+    assert m.btn("special").is_hidden()
+    check("story","ClassicForms")
+    m.ev('Remaster.backAndroid()')
+    m.wait('g.paused')
+    m.tap("#content [data-go=home]")
+    m.tap("#main [data-go=frontier]")
+    m.wait('Frontier.mode==="map"')
+    m.ms(180)
+    m.card(125,215)
+    m.wait('Frontier.mode==="play" && !document.querySelector("#pad").hidden')
+    m.ms(320)
+    # The mission starts as Heatblast. Switch to Ben before selecting again.
+    m.ev("Frontier.equip(0)")
+    m.wait('Frontier.form===0')
+    m.ms(350)
+    check("mutant","Frontier")
+    assert not m.errors,m.errors[:4]
+except Exception:
+    m.snap('special-failure')
+    raise
+finally:
+    m.browser.close()

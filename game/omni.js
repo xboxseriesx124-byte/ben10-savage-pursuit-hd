@@ -105,15 +105,15 @@ window.Omni = (() => {
         gun.speed * Math.sin(angle),
         gun.radius,
         f.color,
-        f.damage,
+        gun.damage ?? f.damage,
         false,
         gun.type,
         life,
       );
     }
-    if (gun.type === "shard") shot(angle - 0.18);
-    shot(angle);
-    if (gun.type === "shard") shot(angle + 0.18);
+    for (const spread of gun.spread ??
+      (gun.type === "shard" ? [-0.18, 0, 0.18] : [0]))
+      shot(angle + spread);
   }
   function inHeight(m, f, e) {
     return e.y - e.h <= m.y + 5 && e.y >= m.y - (f.id === 5 ? 99 : 76);
@@ -128,56 +128,26 @@ window.Omni = (() => {
     }
     if (rear) m.face *= -1;
   }
-  function attack(m, f, ctx, followThrough = false) {
-    const { foes, shoot, strike, sound, shake } = ctx;
+  function punch(m, f, ctx, followThrough = false) {
+    const { foes, strike, sound, shake } = ctx;
     if (!followThrough) sound(f.sfx, 0.22);
-    if (guns[f.id]) return fire(m, f, guns[f.id], shoot);
-    const heavy = f.id === 1 && m.combo === 3,
-      aerial = f.id === 1 && m.airStrike;
+    const heavy = m.combo === 3,
+      aerial = m.airStrike;
     const reach = f.reach + (heavy ? 14 : aerial ? 9 : 0);
-    if (f.id === 1 && !followThrough) m.punched = new Set();
+    if (!followThrough) m.punched = new Set();
     if (f.reach && !followThrough) assistMelee(m, { ...f, reach }, foes);
-    const x = m.x,
-      d = m.face;
-    switch (f.id) {
-      case 3:
-      case 7:
-      case 13:
-        m.dash = f.id === 3 ? 0.32 : f.id === 7 ? 0.2 : 0.31;
-        m.hit = new Set();
-        break;
-      default: {
-        if (f.id === 8 && m.ground) {
-          shoot(
-            x + d * 30,
-            m.y - 10,
-            d * 369,
-            0,
-            13,
-            f.color,
-            5,
-            false,
-            "wave",
-            0.63,
-          );
-          shake(4);
-        }
-        if (f.id === 2) m.vx = 335 * d;
-        for (const e of foes) {
-          if (unavailable(e) || (f.id === 1 && m.punched.has(e))) continue;
-          const dx = (e.x - m.x) * d;
-          if (
-            dx > reach + e.w * 0.38 ||
-            dx < -e.w * 0.38 - 12 ||
-            !inHeight(m, f, e)
-          )
-            continue;
-          if (f.id === 1) m.punched.add(e);
-          strike(e, f.damage + (heavy ? 2 : aerial ? 1 : 0), f.color);
-          if (heavy) shake(3);
-          if (f.id === 11) m.hp = Math.min(100, m.hp + 4);
-        }
-      }
+    for (const e of foes) {
+      if (unavailable(e) || m.punched.has(e)) continue;
+      const dx = (e.x - m.x) * m.face;
+      if (
+        dx > reach + e.w * 0.38 ||
+        dx < -e.w * 0.38 - 12 ||
+        !inHeight(m, f, e)
+      )
+        continue;
+      m.punched.add(e);
+      strike(e, f.damage + (heavy ? 2 : aerial ? 1 : 0), f.color);
+      if (heavy) shake(3);
     }
   }
   function dodgeReady(m) {
@@ -203,6 +173,7 @@ window.Omni = (() => {
     });
     a.hp = m.hp;
     a.combo = m.combo;
+    a.special = !!m.special;
     a.airStrike = m.airStrike;
     a.alert = !!(m.lock || m.swing || m.dash);
     const eye = m.y - (f.id === 9 ? 21 : 43);
@@ -258,6 +229,8 @@ window.Omni = (() => {
     for (const k of [
       "precision",
       "counterTime",
+      "skillCool",
+      "skillBuffer",
       "chainWindow",
       "hitTime",
       "hitFlash",
@@ -276,7 +249,13 @@ window.Omni = (() => {
       "buffer",
     ])
       m[k] = Math.max(0, (m[k] || 0) - dt);
-    if (m.flash > 0.15 || f.id !== 1) m.chainWindow = 0;
+    const toolkit = window.AlienMoves;
+    toolkit.tick(m, f, dt);
+    if (m.flash > 0.15) {
+      m.chainWindow = m.skillBuffer = 0;
+      if (f.id !== 1) m.swing = m.dash = 0;
+      m.special = false;
+    }
     if (m.flash > 0.15 || !m.hitTime) m.streak = 0;
     if (m.rolling && (!m.ground || !m.dodge || f.id !== 1)) cancelRoll(m);
     if (m.ground) {
@@ -291,8 +270,18 @@ window.Omni = (() => {
     if (tap("KeyJ", "Space")) m.buffer = Math.max(0.18, m.change + 0.04);
     const usingWatch = !!window.Wrist?.active;
     if (usingWatch) {
-      m.swing = m.dash = m.buffer = 0;
+      m.swing = m.dash = m.buffer = m.chainWindow = m.skillBuffer = 0;
+      m.special = false;
     }
+    if (
+      !usingWatch &&
+      f.id !== 1 &&
+      tap("KeyU") &&
+      m.skillCool <= 0.18 &&
+      !m.special
+    )
+      m.skillBuffer = Math.max(0.2, m.cool + 0.05, m.change + 0.05);
+    const cast = !usingWatch && !!m.skillBuffer && !m.skillCool && !m.dodge;
     const manual = !usingWatch && (pressed("KeyJ", "Space") || m.buffer > 0);
     const auto = !!(!usingWatch && gun && ctx.autoFire);
     if (
@@ -303,7 +292,13 @@ window.Omni = (() => {
       m.flash < 0.15
     )
       m.face = go;
-    acquire(m, gun, ctx, manual || auto || (m.swing && !m.fired), dt);
+    acquire(
+      m,
+      gun,
+      ctx,
+      manual || auto || cast || m.special || (m.swing && !m.fired),
+      dt,
+    );
     if (m.jump && (m.grace || (master && m.extraJump)) && m.flash < 0.15) {
       cancelRoll(m);
       const second = !m.grace;
@@ -320,12 +315,19 @@ window.Omni = (() => {
 
     // Dodge only affects horizontal motion. It never refreshes jump or
     // flight and never borrows the attack dash or its damage hitbox.
+    const windingRush =
+      m.swing && !m.fired && (m.special ? [2, 3, 7].includes(f.id) : rush);
     if (m.dodgeCool <= 0.14 && tap("ShiftLeft", "ShiftRight", "KeyL")) {
-      m.dodgeBuffer = Math.max(0.14, m.dash + 0.035);
+      m.dodgeBuffer = Math.max(
+        0.14,
+        m.dash + 0.035,
+        windingRush ? m.swing + 0.04 : 0,
+      );
       m.dodgeDirection = go || m.face;
     }
     if (
       m.dodgeBuffer &&
+      !windingRush &&
       !m.dodgeCool &&
       !m.airDodge &&
       m.flash < 0.15 &&
@@ -347,47 +349,46 @@ window.Omni = (() => {
       sound(17, 0.15);
     }
     if (
-      (manual || (auto && m.lock)) &&
+      (cast || manual || (auto && m.lock)) &&
       !m.cool &&
       m.flash < 0.11 &&
       !m.change &&
       !m.rolling &&
-      !(rush && m.dodge)
+      !((rush || m.skillBuffer) && m.dodge)
     ) {
       m.buffer = 0;
       m.airStrike = f.id === 1 && !m.ground;
-      m.combo =
-        f.id === 1 && !m.airStrike
-          ? m.chainWindow
-            ? (m.combo % 3) + 1
-            : 1
-          : 0;
-      m.chainWindow = m.combo ? 0.67 : 0;
-      m.cool =
-        m.rate =
-        m.swing =
-          m.combo ? [0, 0.29, 0.27, 0.41][m.combo] : f.rate;
+      if (f.id === 1) {
+        m.combo = m.airStrike ? 0 : m.chainWindow ? (m.combo % 3) + 1 : 1;
+        m.chainWindow = m.combo ? 0.67 : 0;
+        m.rate = m.combo ? [0, 0.29, 0.27, 0.41][m.combo] : f.rate;
+      } else toolkit.start(m, f, cast);
+      m.cool = m.swing = m.rate;
       m.fired = false;
-      m.autoAttack = !manual;
+      m.autoAttack = !manual && !cast;
     }
-    if (m.swing && !m.fired) {
+    if (m.swing) {
       if (manual) m.autoAttack = false;
-      if (m.autoAttack && (!m.lock || !auto)) {
-        m.swing = m.cool = 0;
-      } else if (
-        m.swing <= m.rate * (f.id === 1 ? 0.71 : 0.75) &&
-        !(rush && m.dodge)
-      ) {
-        attack(m, f, ctx);
+      if (!m.fired && m.autoAttack && (!m.lock || !auto)) {
+        m.swing = m.cool = m.chainWindow = 0;
+      } else if (f.id !== 1) {
+        if (!(rush && m.dodge))
+          toolkit.step(
+            m,
+            f,
+            ctx,
+            (variation) => fire(m, f, { ...gun, ...variation }, ctx.shoot),
+            (reach) => assistMelee(m, { ...f, reach }, foes),
+          );
+      } else if (!m.fired && m.swing <= m.rate * 0.71) {
+        punch(m, f, ctx);
         m.fired = true;
+      } else if (m.fired && m.punched && m.swing > m.rate * 0.44) {
+        punch(m, f, ctx, true);
       }
-    } else if (f.id === 1 && m.fired && m.punched && m.swing > m.rate * 0.44) {
-      // Keep the fist live through extension. An enemy entering the arc late
-      // can be struck without repeating damage on the following frame.
-      attack(m, f, ctx, true);
     }
     if (m.dash) {
-      m.vx = m.face * (f.id === 7 ? 782 : 465);
+      m.vx = m.face * (m.dashSpeed || (f.id === 7 ? 782 : 465));
       for (const e of foes) {
         if (
           unavailable(e) ||
@@ -398,8 +399,9 @@ window.Omni = (() => {
         )
           continue;
         m.hit.add(e);
-        strike(e, f.damage, f.color);
+        strike(e, m.dashPower || f.damage, f.color);
       }
+      toolkit.trail(m, f, ctx);
     } else if (m.dodge) {
       if (m.rolling) {
         const progress = 1 - m.dodge / rollDuration;

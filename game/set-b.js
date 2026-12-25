@@ -25,6 +25,20 @@
   }
   let c, t, s, q, w, move, jump, fall, air, strike, wind, hurt, idle;
   let focused, weak, lookY;
+  let combo, special, split, heavy, volley;
+  const smooth = (x) => {
+    const u = min(1, max(0, x));
+    return u * u * (3 - 2 * u);
+  };
+  const mix = (a, b, u) => a + (b - a) * u;
+  function beats(count, step, span) {
+    let value = 0;
+    for (let i = 0; i < count; i++) {
+      const age = q - (0.4 + step * i);
+      value = max(value, smooth(1 - abs(age) / span));
+    }
+    return value;
+  }
   function path(d, f, b = K, n = w) {
     let p = paths.get(d);
     if (!p) {
@@ -131,7 +145,7 @@
       armBlend = near ? 1 - 0.96 * shotEase : 1,
       step = armBlend * 0.79 * cos(gait) * move * side,
       reach = near ? strike * (1 - 0.94 * wind) : 0;
-    const ex =
+    let ex =
         x +
         side * 4 -
         step * 5 +
@@ -146,7 +160,7 @@
         reach * 4 -
         wind * (near ? 5.4 : 1) -
         armBlend * air * 5;
-    const fx =
+    let fx =
         ex +
         side * 1.6 -
         step * 5 +
@@ -162,21 +176,63 @@
         reach * 7 -
         (near ? 6 : 4) * wind -
         armBlend * air * 4;
+    // Two different arm arcs meet at the charged sphere. The EMP opens
+    // outwards instead, keeping each wrist outside the eyes.
+    if (special || combo >= 2) {
+      const f = near ? -1 : 1;
+      const active = special ? strike : max(split, heavy);
+      const push = combo === 3;
+      ex = mix(ex, x + (special ? f * 10 : near ? 6 : 7), active);
+      ey = mix(ey, y + (special ? -1 : near ? 6 : -1), active);
+      fx = mix(
+        fx,
+        x + (special ? f * (near ? 12 : 15) : near ? 15 : 14),
+        active,
+      );
+      fy = mix(
+        fy,
+        y + (special ? -10 : push ? (near ? 2 : -2) : near ? 6 : -5),
+        active,
+      );
+    }
+    if (!near && combo === 1) fy -= strike * 5;
     limb(x, y, ex, ey, 2.76, W, K, 1);
     limb(ex, ey, fx, fy, 2.32, W, K, 0.93);
     link(ex, ey, fx, fy);
     fill("M1 .98L10 -.54L10 1.19Z", pale);
     path("M7 -1.53H10V1.54H7Z", black, K, 0.52);
     pop();
-    const angle =
+    let angle =
       0.51 +
       side * 0.23 +
       step * 0.43 -
       reach * 0.65 -
       wind * 1.6 -
       armBlend * air * 0.7;
+    if (special) angle = mix(angle, near ? -1.99 : -1.13, strike);
+    if (combo >= 2) angle = mix(angle, near ? -0.21 : 0.11, strike);
     galvanHand(fx, fy, angle, near ? 0.89 : 0.74);
-    if (near && s === "attack" && q < 0.305) {
+    if (special && strike > 0.1) {
+      const pol = near ? -1 : 1;
+      at(fx + pol * 2, fy - 5, 0, pol * strike, strike);
+      c.globalAlpha *= strike;
+      oval(0, 0, 5.4, 5.4, "#72e6ff54");
+      oval(0, 0, 2.5, 2.5, W, "#68faff", 0.83);
+      at(0, 0, sin(36 * q) * 0.21);
+      const arc = "M1 -.2L6 -5L5 -1L11 -7M-1 -1L-4 -7L-6 -5L-8 -10";
+      line(arc, "#56caff", 1.87);
+      line(arc, W, 0.64);
+      pop();
+      pop();
+    }
+    if (combo === 2 && split > 0.08)
+      oval(fx + 5, fy, split * 2.5, split * 1.78, lime, K, 0.4);
+    if (
+      !special &&
+      near &&
+      s === "attack" &&
+      q < (combo >= 2 ? 0.207 : 0.305)
+    ) {
       at(fx + cos(angle) * 5, fy + sin(angle) * 5 - 2, t * 7);
       path("M-3 -1L-1 -3L2 -2.5L3 0L1 3L-2 2Z", slate, K, 0.93);
       oval(0, 0, 2.03, 2.03, lime);
@@ -222,14 +278,23 @@
   }
   function galvan() {
     w = 1.11;
-    const x = -2 + 3.9 * strike - 1.1 * wind + move * 2 - hurt * 2,
+    const x =
+        -2 +
+        3.9 * strike -
+        1.1 * wind +
+        move * 2 -
+        hurt * 2 +
+        heavy * 1.6 -
+        (special ? 4 * strike : 0),
       y =
         -12.7 +
         1.4 * land +
         idle * 0.45 +
         move * 1.04 * sin(2 * gait) -
         air +
-        1.5 * wind;
+        1.5 * wind +
+        1.9 * heavy -
+        (special ? strike * 1.55 : 0);
     galvanLeg(x + 1, y, 1);
     galvanLeg(x - 1, y, -1);
     galvanArm(x + 3, y - 5, false);
@@ -248,7 +313,9 @@
         0.41 * hurt -
         0.18 * jump +
         0.16 * fall +
-        0.22 * lookY,
+        0.22 * lookY +
+        heavy * 0.11 -
+        (special ? 0.28 * strike : 0),
     );
     path(
       "M-9 -3Q-9.5 -8 1 -8Q10 -9 11 -3L10 .6L6.17 6L5.6 8L.91 8L-.64 6L-7 3Z",
@@ -280,6 +347,16 @@
       );
     pop();
     if (shotEase) galvanArm(x - 2, y - 4.8, true);
+    if (heavy > 0.03) {
+      const z = heavy * smooth((0.68 - q) / 0.33);
+      at(x + 19, y - 4, 4 * q, z, z);
+      oval(0, 0, 7.4, 7.4, "#bdff5b47");
+      oval(0, 0, 4.7, 4.7, "#55c2c0", K, 0.82);
+      oval(0, 0, 3.77, 3.77, lime);
+      oval(-0.5, -0.6, 2.34, 2.34, W);
+      line("M-7 0Q-7 -7 0 -7M7 0Q7 7 0 7", W, 0.9);
+      pop();
+    }
   }
   // Four eye stalks independently track the target and converge before spitting.
   function stalk(x, y, r, l, near) {
@@ -287,10 +364,18 @@
       0.32 * lookY +
       (weak ? 0.24 : 0) +
       Math.sign(r) * (0.32 * hurt - 0.18 * land);
+    const high = y <= -6;
+    r +=
+      (high ? -1 : 1) * 0.49 * split +
+      0.1 * heavy +
+      (special ? strike * ((high ? -0.22 : 0.22) + 0.16 * cos(q * 26)) : 0);
+    l += 3 * heavy + 1.2 * split - volley * 1.7;
     at(x, y, r, l / 10, 1);
     path("M0 -1L3 -2.52L8 -1.32L10 -.4L10 1L3 .43L-1 1Z", leaf, K, 0.98);
     fill("M.06 -.48L3 -1.94L7 -.91L3.46 -.8Z", lime);
-    at(10, 0, -r, 0.96 + wind * 0.22, near ? 1 : 0.88);
+    // Keep each pupil circular when a stalk extends.
+    at(10, 0, 0, special || combo ? 10 / l : 1, 1);
+    at(0, 0, -r, 0.96 + wind * 0.22, near ? 1 : 0.88);
     oval(0, 0, 2.23, 2.33, black, K, 0.72);
     const blink = max(0, 1 - abs((t % 4) - (near ? 3.14 : 3.21)) * 12);
     c.scale(
@@ -301,8 +386,14 @@
     oval(1.06, 0.57 * lookY, focused ? 0.36 : 0.58, 1.42, K);
     oval(0.04, -0.89, 0.55, 0.42, W);
     if (strike > 0.35) {
-      oval(2.62, 0, 0.77 + strike, 0.61 + wind, lime);
+      const pulse = heavy * 1.26 + volley * 1.55;
+      oval(2.62, 0, 0.77 + strike + pulse, 0.61 + wind + pulse, lime);
+      if (pulse > 0) {
+        oval(4.2 + pulse, 0.37, pulse, pulse * 0.56, yellow);
+        oval(5 + pulse * 2.4, -1, pulse * 0.55, pulse * 0.4, lime);
+      }
     }
+    pop();
     pop();
     pop();
   }
@@ -327,7 +418,17 @@
     pop();
   }
   function bugTail() {
-    at(-9, 3, -0.03 + 0.1 * idle + 0.21 * move + 0.29 * strike);
+    at(
+      -9,
+      3,
+      -0.03 +
+        0.1 * idle +
+        0.21 * move +
+        0.29 * strike +
+        0.54 * heavy -
+        0.32 * split +
+        (special ? 0.84 * strike - 0.18 * volley : 0),
+    );
     path("M4 -4L-6 -8L-14 -7L-22 -3L-25 3L-27 11L-21 13L-15 4L1 5Z", W);
     fill("M-21 3L-16 -1L-10 -1L-3 -6L-1 2L-12 5L-17 3L-22 11L-26 10Z", pale);
     fill(
@@ -356,7 +457,17 @@
     at(x, y, r, scale, scale);
     path("M-2 0L1 -2L11 2L15 0L13 6L10 8L1 5Z", leaf);
     fill("M.1 .13L9.9 3L12.39 2.62L10 5L2 3Z", lime);
-    at(12, 4, -0.07 + 0.1 * idle - 0.81 * strike + 0.45 * wind);
+    at(
+      12,
+      4,
+      -0.07 +
+        0.1 * idle -
+        0.81 * strike +
+        0.45 * wind +
+        0.6 * heavy -
+        0.37 * split +
+        (special ? 0.48 * strike - 0.44 * volley : 0),
+    );
     path("M-2 0L2 -1L6 6L4 14L0 17L1 8Z", leaf);
     fill("M1 1L4.9 6L4 11L3 7Z", lime);
     fill("M1 7L2.46 9L1.94 14L5 11L3 16L0 17Z", stem);
@@ -373,30 +484,56 @@
       f = layered
         ? sin(t * 32 + 0.25 * move * sin(gait))
         : sin(t * (air ? 38 : 32)),
-      crouch = wind * 1.93;
+      crouch = combo || special ? -wind * 4.37 : wind * 1.93,
+      sweep = special ? strike : 0,
+      pitch = heavy * 0.23 - split * 0.12 + sweep * 0.18 - volley * 0.16,
+      beat = 0.29 * heavy + sweep * 0.41 - 0.21 * volley;
     at(
-      2 + strike * 2.8 - 4 * wind,
-      -32 + 1.27 * sin(t * 6.2) + crouch - 1.3 * jump,
+      2 + strike * 2.8 - 4 * wind + 2.7 * heavy - 4 * volley,
+      -32 +
+        1.27 * sin(t * 6.2) +
+        crouch -
+        1.3 * jump -
+        5 * heavy -
+        11 * sweep -
+        4 * split,
       0.16 * move -
         0.16 * jump +
         0.14 * fall -
         0.15 * wind +
-        0.11 * strike -
+        0.11 * strike +
+        pitch -
         0.27 * hurt,
     );
-    bugWing(-1, -6, 0.16 + 0.33 * f - 0.1 * move, 0.68, 0.63);
+    bugWing(-1, -6, 0.16 + 0.33 * f - 0.1 * move + beat, 0.68, 0.63);
     bugTail();
     bugLeg(0, 0, -0.2 + 0.28 * scull + sin(t * 7) * 0.12, 0.83);
-    bugArm(7, -1, -0.55 + 0.17 * idle - 0.32 * strike, 0.95);
+    bugArm(
+      7,
+      -1,
+      -0.55 +
+        0.17 * idle -
+        0.32 * strike +
+        0.35 * heavy -
+        0.27 * split -
+        0.3 * sweep,
+      0.95,
+    );
     stalk(9, -7, -0.74 + 0.64 * strike + 0.08 * idle, 13, false);
     stalk(10, -2, 0.59 - 0.66 * strike + 0.1 * sin(t * 4), 14, false);
     // Ribbed oval suit, head shield, and hooked mandibles.
     path("M-15 1L-13 -8L-4 -13L9 -11L15 -2L12 7L6 11L-5 11Z", W);
     fill("M-13 -5L-4 -9L-9 -1L-3 5L6 8L11 4L8 9L5 10L-4 10L-13 2Z", pale);
     fill("M-9 -10L-4 -11L-5 0L.5 6L6 11L2 11L-6 6L-10 1Z", K);
-    bugWing(-6, -9, -0.12 + 0.28 * f - 0.11 * move, 0.88, 0.69 + f * 0.07);
+    bugWing(
+      -6,
+      -9,
+      -0.12 + 0.28 * f - 0.11 * move - beat * 0.64,
+      0.88,
+      0.69 + f * 0.07,
+    );
     bugLeg(-5, -1, 0.1 - 0.28 * scull - 0.13 * sin(t * 7), 1);
-    at(8, -5, -0.06 + 0.13 * strike);
+    at(8, -5, -0.06 + 0.13 * strike - pitch * 0.7 + volley * 0.18);
     path("M-4 -3L-7 -9L-2 -8L2 -15L3 -7L9 -9L8 -1Z", leaf);
     fill("M-2 -6L1 -12L1 -6Z", lime);
     path("M-9 0Q-11 -11 0 -11Q10 -12 12 -2L10 7L4 13L-3 10L-9 5Z", black);
@@ -416,9 +553,30 @@
         0.14 * sin(t * 8) +
         move * 0.43 +
         0.18 * scull * (1 - shotEase) -
-        0.17 * jump,
+        0.17 * jump +
+        0.44 * split +
+        0.51 * heavy +
+        sweep * 0.92 -
+        volley * 0.26,
       0.9,
     );
+    if (special && sweep > 0.07) {
+      c.save();
+      c.globalAlpha *= sweep;
+      for (let i = 0; i < 4; i++) {
+        const z = (q * 8.33 + i * 0.25) % 1;
+        const r = (1 - z) * 2.5;
+        at(
+          25 + z * 9,
+          -6 + (i - 1.5) * (3 + 3 * z) + sin(q * 26) * 1.8,
+          0.29 * (i - 1.5),
+        );
+        oval(0, 0, 1.67 * r, r, "#bef838");
+        oval(-r * 0.46, -r * 0.37, r * 0.79, r * 0.36, W);
+        pop();
+      }
+      c.restore();
+    }
     pop();
   }
   function fishLeg(x, y, side) {
@@ -467,11 +625,25 @@
   }
   function fishArm(x, y, near) {
     const side = near ? -1 : 1,
-      step = 0.79 * (1 - 0.6 * shotEase) * side * move * cos(gait),
-      ex = x + side * 9 - step * 7 - strike * 5,
+      step = 0.79 * (1 - 0.6 * shotEase) * side * move * cos(gait);
+    let ex = x + side * 9 - step * 7 - strike * 5,
       ey = y + 7 + idle * 1.25 - 3 * air - 3.8 * wind + 2 * step,
       fx = ex + 4.5 + side * 4.3 - step * 9 - strike * 6,
       fy = ey + 11.7 - 4 * abs(step) - 6.5 * air + 1.12 * idle - 4.52 * wind;
+    const sweep = smooth((q - 0.185) / 0.34);
+    if (combo === 2) {
+      const rake = near ? split : split * 0.56;
+      ex = mix(ex, x + (near ? 13 : 4), rake);
+      ey = mix(ey, y + 3 + (near ? -5 + 12 * sweep : 3), rake);
+      fx = mix(fx, x + (near ? 30 : 5), rake);
+      fy = mix(fy, y + (near ? -5 + 20 * sweep : 12), rake);
+    } else if (special || combo === 3) {
+      const force = special ? strike : heavy;
+      ex = mix(ex, x + side * 14 + volley * 4, force);
+      ey = mix(ey, y + (special ? 2 : -5), force);
+      fx = mix(fx, x + side * (special ? 20 : 23) + volley * 11, force);
+      fy = mix(fy, y + (special ? 14 : 3) + volley * 3, force);
+    }
     link(x, y, ex, ey);
     path("M-3 -2L.3 -5L6 -3L10 -2L12 2L7 3L2 4L-3 2Z", mint);
     fill("M-2 .5L4 2L8 1L11 .33L9 2L3 3L-1 2Z", sea);
@@ -488,7 +660,22 @@
     line("M2 3L.15 6M5 3L3.08 5", cold, 0.66);
     pop();
     pop();
-    fishHand(fx, fy, 0.58 + step * 0.38 + 0.55 * strike, near ? 1 : 0.93);
+    const turn = mix(
+      0.58 + step * 0.38 + 0.55 * strike,
+      -0.61 + sweep * 0.99,
+      split,
+    );
+    fishHand(fx, fy, turn, near ? 1 : 0.93);
+    if (near && combo === 2 && q > 0.18 && q < 0.58) {
+      at(x + 41, y + 2, 0, 1, 1);
+      c.globalAlpha *= smooth((q - 0.18) / 0.094) * smooth((0.58 - q) / 0.18);
+      for (let j = 0; j < 3; j++) {
+        at(4 * j, -2 * j);
+        fill("M0 -16 Q16 -4 0 19 Q10 -3 0 -16", j === 1 ? W : "#84ffee");
+        pop();
+      }
+      pop();
+    }
   }
   function maw(open) {
     // Jaws hinge independently at the rear of the skull. They snap shut on impact.
@@ -556,26 +743,49 @@
   }
   function piscciss() {
     w = 1.44;
-    const x = move * 2 + strike * 6 - 2 * wind - 2 * hurt,
+    // Strike low, high and straight ahead as each bite lands.
+    const pitch = special
+        ? smooth(1 - abs(q - 0.4) / 0.155) * 0.14 -
+          smooth(1 - abs(q - 0.57) / 0.15) * 0.18
+        : 0,
+      snap = special ? volley : heavy,
+      x = move * 2 + strike * 6 - 2 * wind - 2 * hurt + snap * 4.73,
       y =
         -24 +
         2.8 * land -
         2 * apex +
         idle * 0.6 +
         move * sin(2 * gait) * 1.54 +
-        wind * 2.2,
-      open =
-        s === "attack"
-          ? max(0, sin(PI * min(1, q / 0.376)))
-          : 0.055 +
-            0.045 * idle +
-            0.4 * hurt +
-            (focused ? 0.18 : 0) +
-            (weak ? 0.11 * (1 + sin(9 * t)) : 0);
+        wind * 2.2 +
+        2.5 * heavy +
+        1.36 * snap,
+      open = special
+        ? (0.18 + 0.82 * strike) * (1 - 0.96 * volley) * smooth((1 - q) / 0.19)
+        : combo === 2
+          ? 0.09 + 0.26 * split
+          : combo === 3
+            ? smooth(q / 0.16) * smooth((0.316 - q) / 0.115) * 1.12
+            : s === "attack"
+              ? max(0, sin(PI * min(1, q / 0.376)))
+              : 0.055 +
+                0.045 * idle +
+                0.4 * hurt +
+                (focused ? 0.18 : 0) +
+                (weak ? 0.11 * (1 + sin(9 * t)) : 0);
     fishLeg(x + 3, y, 1);
     fishLeg(x - 3, y, -1);
     fishArm(x + 10, y - 14, false);
-    at(x, y, 0.07 * move + 0.08 * strike - 0.07 * wind - 0.27 * hurt);
+    at(
+      x,
+      y,
+      0.07 * move +
+        0.08 * strike -
+        0.07 * wind -
+        0.27 * hurt +
+        0.15 * heavy +
+        0.21 * split -
+        0.15 * snap,
+    );
     path("M-9 -5L7 -4L10 1L6 7L-5 7L-10 4Z", black);
     path(
       "M-8 -.16L-10 -8L-15 -14L-17 -19L-10 -25L0 -25L7 -23L15 -26L20 -19L15 -13L11 -9L8 -1L4 1Z",
@@ -603,14 +813,27 @@
     line("M-4 -3L1 1L8 2M-3 -4.3L2 -2L7 -.88", cold, 0.89);
     pop();
     at(
-      6 + strike * 11 + 3 * open,
-      -23 + strike * 0.8 + idle * 0.45,
-      -0.07 + 0.05 * move + 0.07 * strike,
+      6 + strike * 11 + 3 * open - split * 12 + snap * 5,
+      -23 + strike * 0.8 + idle * 0.45 - split * 3 + heavy * 4,
+      -0.07 + 0.05 * move + 0.07 * strike - 0.22 * split + 0.19 * snap + pitch,
     );
     maw(open);
     pop();
     pop();
     fishArm(x - 10, y - 17, true);
+    if (special && strike > 0.02) {
+      at(x + 4, y - 15);
+      c.globalAlpha *= strike;
+      for (let i = 0; i < 7; i++) {
+        const cycle = (q * 4.3 + i * 0.42) % 1;
+        at(32 - 67 * cycle, 17 + 3 * (i % 3) - 18 * cycle, -1.5 + cycle * 0.8);
+        const r = (1 - cycle) * (0.8 + (i % 3));
+        oval(0, 0, r, r * 1.62, "#69ffffb8");
+        oval(0, -r * 0.6, r * 0.41, r * 0.56, W);
+        pop();
+      }
+      pop();
+    }
   }
   window.paintSetB = function (ctx, id, seconds, state, progress = 0, motion) {
     if (id < 9 || id > 11) return false;
@@ -649,6 +872,17 @@
       s === "attack"
         ? sin(PI * Math.pow(max(0, (q - 0.125) / 0.875), 0.55))
         : 0;
+    special = s === "attack" && !!motion?.special;
+    combo = s === "attack" && !special ? motion?.combo || 0 : 0;
+    volley = 0;
+    if (special) {
+      wind = sin(PI * min(1, q / 0.39));
+      strike = smooth((q - 0.16) / 0.24) * smooth((1 - q) / 0.22);
+      if (id === 10) volley = beats(4, 0.12, 0.084);
+      if (id === 11) volley = beats(3, 0.17, 0.104);
+    }
+    split = combo === 2 ? strike : 0;
+    heavy = combo === 3 ? strike : 0;
     shotEase = layered ? max(wind, strike) : 0;
     c.save();
     if (land) c.scale(1 + 0.034 * land, 1 - 0.067 * land);

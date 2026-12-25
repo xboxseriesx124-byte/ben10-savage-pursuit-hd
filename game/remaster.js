@@ -376,6 +376,7 @@
         break;
       case "help":
         const fieldGuide =
+          "<p><b>Alien moves</b> &nbsp; Hold Attack for three hits. Press <b>U</b>, D-pad Down or the Special button to use an alien’s signature move. All forms share a recharge timer. Open the Omnitrix list and select <b>Move List</b> to watch each attack.</p>" +
           "<p><b>Team attacks</b> &nbsp; Gwen hunts fliers and Max covers the ground. Hold Attack for Ben’s three-punch combo or strike in midair. Dodge just before impact to power up your next hit. Finish a foe yourself to trigger a team move. Disable finishers in Options.</p>" +
           "<p><b>Family support</b> &nbsp; At 60 HP or less, Gwen blocks the next regular hit and shields you for 2.8 seconds. At 30 HP or less, Grandpa Max sends a kit worth 30 HP. Each can help once per attempt. Watch out for pits!</p>";
         title = "How to Play";
@@ -928,7 +929,7 @@
     storeProgress(state?.checkpoint || false);
     if (!state?.checkpoint && G.level === 1 && !TouchPad.enabled)
       notify(
-        "A/D   Move   •   W   Jump   •   J   Attack   •   L   Roll / dodge   •   Z   Omnitrix",
+        "A/D   Move   •   W   Jump   •   J   Attack   •   U   Special   •   L   Dodge   •   Z   Omnitrix",
         5500,
       );
   };

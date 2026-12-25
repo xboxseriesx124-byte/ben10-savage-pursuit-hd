@@ -589,6 +589,7 @@
     }
     Object.assign(me, pos);
     Omni.cancelRoll(me);
+    AlienMoves.reset(me);
     me.previous = me.form;
     me.form = i;
     me.change = Omnitrix.active ? 0.075 : 0.32;
@@ -1731,6 +1732,7 @@
             : (t * 2) % 1;
     c.save();
     const x = poseOrigin(m, f.id, blocks);
+    AlienDisplay.field(c, m, f, t, drawAlien);
     if (m.ground) oval(x, m.y + 1, 22, 4, "#100c1d94");
     c.translate(x, m.y);
     c.scale(m.face, 1);
@@ -1746,10 +1748,22 @@
         );
       if (f.id === 13) c.globalAlpha = 0.48;
     }
-    if (m.inv > 0 && !m.rolling && !m.dodge && Math.floor(t * 13) % 2)
+    if (
+      m.inv > 0 &&
+      !m.rolling &&
+      !m.dodge &&
+      !m.special &&
+      Math.floor(t * 13) % 2
+    )
       c.globalAlpha *= 0.58;
     if (m.change > 0) glow(0, -28, 67, lime);
-    if (f.id === 5 && st === "attack" && q > 0.16) {
+    if (
+      f.id === 5 &&
+      !motion?.special &&
+      !motion?.combo &&
+      st === "attack" &&
+      q > 0.16
+    ) {
       const ext = Math.max(0, Math.sin(((q - 0.16) / 0.84) * Math.PI)) ** 0.5;
       for (const w of [6, 3]) {
         c.beginPath();
@@ -2001,7 +2015,10 @@
     }
     c.restore();
     if (mode !== "choose") hud();
-    if (mode === "play") Combat.counter(c, me, W);
+    if (mode === "play") {
+      Combat.counter(c, me, W);
+      AlienDisplay.hud(c, me, forms[me.form], W, H);
+    }
     if (mode === "play" && !wonAt && t >= showUntil)
       FamilyTeam.radio(c, me, me.x - cam, me.y);
   }
@@ -2180,6 +2197,7 @@
     requestAnimationFrame(frame);
   }
   function choose(i) {
+    MoveList.close();
     if (classicPick) {
       const cb = classicPick;
       classicPick = null;
@@ -2198,7 +2216,17 @@
     fingers.clear();
     taps.clear();
   }
+  let viewStep = 0;
   function selector() {
+    if (MoveList.open)
+      return MoveList.draw(
+        c,
+        classicOrder.map((i) => forms[i]),
+        viewStep,
+        hot,
+        drawAlien,
+        drawShot,
+      );
     rect(0, 0, W, H, "#041419ed");
     const master = Omnitrix.active,
       free = Omnitrix.unlocked;
@@ -2352,25 +2380,39 @@
       435,
     );
     txt(
-      TouchPad.enabled ? f.skill.replace("↑", "Jump") : f.skill,
+      (TouchPad.enabled ? f.skill.replace("↑", "Jump") : f.skill) +
+        "   /   " +
+        (TouchPad.enabled ? "SPECIAL" : "U") +
+        "   " +
+        AlienMoves.moves[f.id].name,
       44,
       394,
       14,
       ice,
       "left",
       "Body",
+      370,
     );
+    plate(579, 377, 144, 36, lime, 6);
     txt(
-      TouchPad.enabled
-        ? "TAP AN ALIEN TO TRANSFORM"
-        : classicPick
-          ? "ARROWS   Select        ENTER   Transform        TAB   Back"
-          : "ARROWS   Select        ENTER   Transform        Z   Back",
-      723,
-      389,
+      TouchPad.enabled ? "MOVE LIST" : "I   MOVE LIST",
+      651,
+      396,
+      15,
+      ink,
+      "center",
+      "Cond",
+    );
+    hot(574, 374, 155, 42, () => MoveList.begin(turn));
+    txt(
+      TouchPad.enabled ? "TAP TO TRANSFORM" : "ENTER    Transform",
+      563,
+      395,
       12.5,
       ice,
       "right",
+      "Cond",
+      138,
     );
   }
   function menuItems() {
@@ -2519,6 +2561,8 @@
     } else if (mode === "play" || mode === "choose") {
       const id = shortcuts.indexOf(k.replace(/^(Digit|Numpad|Key)/, ""));
       if (mode === "choose") {
+        if (MoveList.open) return MoveList.key(k, side, move);
+        if (k === "KeyI") return MoveList.begin(turn);
         if (back || k === "KeyZ" || k === "Tab")
           classicPick ? choose(null) : resume();
         else if (id >= 0) choose(id);
@@ -2618,6 +2662,8 @@
       KeyK: b(0) && mode === "play",
       Enter: b(0) && mode !== "play",
       KeyJ: b(2),
+      KeyI: mode === "choose" && b(2),
+      KeyU: mode === "play" && b(13),
       KeyL: b(5) && mode === "play",
       Escape: b(9) || b(1),
     };
@@ -2634,6 +2680,7 @@
     const dt = Math.min(0.1, (now - frameTime) / 1000);
     frameTime = now;
     uiTime += dt;
+    viewStep = dt;
     pad();
     if (mode === "closed") return;
     if (mode === "play") {
@@ -2733,6 +2780,9 @@
     get finishing() {
       return !!me?.cinema;
     },
+    get skill() {
+      return me && AlienMoves.status(me, forms[me.form].id);
+    },
     get canRoll() {
       return !!(me && me.form === 0 && me.ground);
     },
@@ -2755,6 +2805,7 @@
         right: "ArrowRight",
         jump: "KeyK",
         attack: "KeyJ",
+        special: "KeyU",
         dodge: "KeyL",
       }[action];
       if (!code) return;

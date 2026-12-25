@@ -285,7 +285,7 @@ window.Combat = (() => {
       ground: true,
       speed: 0,
       phase: 0,
-      combo: 3,
+      combo: a.id === 1 ? 3 : 0,
       alert: true,
       landing: 0,
       hp: 100,

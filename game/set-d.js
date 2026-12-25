@@ -166,9 +166,25 @@ window.paintSetD = (() => {
     }
     pop();
   }
+  // The charge sits just beyond the fingertips, following the wrist.
+  function kindle(m, strength) {
+    if (strength < 0.02) return;
+    const pulse = 1 + 0.12 * sin(32 * m.t);
+    at(0, 9, 0.1 * sin(23 * m.t), strength, strength * pulse);
+    e(0, 0, 9, 8, "#ff622941");
+    p(
+      "M-6 -3 Q-3 -1 -3 -10 Q-1 -9 1 -4 L3 -7 Q9 0 5 4 Q-1 11 -6 4 Q-9 2 -6 -3Z",
+      orange,
+      rock,
+      0.6,
+    );
+    f("M-4 -2 L-1 0 L1 -5 Q6 3 0 5 Q-6 4 -4 -2", lemon);
+    e(0, 2, 2.6, 2.7, spark);
+    pop();
+  }
   function fireArm(side, m) {
     const front = side === 1,
-      sx = 8 * side,
+      sx = 8 * side + (front ? 0 : 4 * (m.split + m.heavy)),
       sy = -18;
     let X = front ? 15 : -16,
       Y = front ? -3 : 1.5;
@@ -186,6 +202,26 @@ window.paintSetD = (() => {
     }
     X = mix(X, front ? 30 : -21, m.strike) - m.wind * 5;
     Y = mix(Y, front ? -17 : -7, m.strike) + m.breathe * (front ? 1 : -0.85);
+    // Alternate the outward lead, a high/low fan and a two-handed shove.
+    const { split, heavy, nova } = m;
+    let spread = 0;
+    if (m.combo >= 2 && !front) {
+      Y = mix(Y, -16, m.wind);
+      X = mix(X, -16, m.wind);
+    }
+    if (m.special) {
+      X = mix(X, side * 14, m.wind);
+      Y = mix(Y, -3, m.wind);
+      spread = smooth((m.q - 0.38) / 0.21);
+      X = mix(X, side * (29 - 6 * spread), nova);
+      Y = mix(Y, -22 - 12 * spread, nova);
+    } else if (m.combo === 2) {
+      X = mix(X, front ? 25 : 19, split);
+      Y = mix(Y, front ? -22 : -5, split);
+    } else if (m.combo === 3) {
+      X = mix(X, front ? 23 : 17, heavy);
+      Y = mix(Y, front ? -17 : -12, heavy);
+    }
     const [ex, ey] = hinge(sx, sy, X, Y, 10.4, 12.4, -1);
     segment(sx, sy, ex, ey, 1, () => {
       p("M-3.5 0L1 -3L4 1L3.6 9L2 14L-2.1 15L-4 6Z", front ? rock : red);
@@ -198,8 +234,22 @@ window.paintSetD = (() => {
       f("M-3 11L-.8 10L2 11L3 8L2.4 14L-3.1 14Z", lemon);
       magma("M-3.5 4L-.2 5L3.6 4M-.2 5L1.4 10L-2.9 12", 0.95);
     });
-    at(X, Y, Math.atan2(ex - X, Y - ey));
-    firePalm(front && m.strike > 0.45, m);
+    const cast = front || m.special || m.combo >= 2;
+    let turn = Math.atan2(ex - X, Y - ey);
+    if (cast && (m.combo || m.special)) {
+      const aim = m.special
+        ? -side * (1.7 + 0.64 * spread)
+        : -pi / 2 + (front ? -0.16 : 0.17);
+      turn += Math.atan2(sin(aim - turn), cos(aim - turn)) * m.strike;
+    }
+    at(X, Y, turn);
+    firePalm(cast && m.strike > 0.45, m);
+    if (cast && (m.combo || m.special)) {
+      const power = m.special
+        ? 1.19 * nova
+        : (0.79 * m.wind + 0.67 * m.strike) * (m.combo === 3 ? 1.45 : 0.86);
+      kindle(m, power);
+    }
     pop();
     at(sx, sy, 0.26 * side);
     p("M-4 3L-5 -.8L-2.7 -4.5L1 -5L4 -3L5 2L1 4Z", front ? rock : red, ink, 1);
@@ -224,11 +274,13 @@ window.paintSetD = (() => {
     at(
       0,
       -5,
-      0.075 * wave - 0.38 * m.run - 0.2 * m.strike,
+      0.075 * wave - 0.38 * m.run - 0.2 * m.strike + 0.18 * m.nova,
       1,
       0.79 +
         0.054 * curl +
-        0.27 * m.strike -
+        0.27 * m.strike +
+        0.4 * m.nova +
+        0.18 * m.heavy -
         0.22 * m.hurt -
         (m.weak ? 0.18 : 0),
     );
@@ -422,6 +474,12 @@ window.paintSetD = (() => {
       Y = -19;
     }
     Y += m.breathe * (far ? -0.6 : 1);
+    // Open both arm plates before the charged spin. The body folds around
+    // the shoulder joints as the feet draw in and the eyes shut.
+    if (m.special || m.combo) {
+      X = mix(X, side * (m.special ? 45 : m.combo === 2 ? 25 : 36), m.wind);
+      Y = mix(Y, m.special ? -37 : m.combo === 2 ? -11 : -19, m.wind);
+    }
     X = mix(X, side * 13, m.fold);
     Y = mix(Y, -19, m.fold);
     const [ex, ey] = hinge(sx, sy, X, Y, 16, 17, side);
@@ -514,13 +572,49 @@ window.paintSetD = (() => {
     shellArm(-1, m);
     pop();
   }
-  function rolling(m) {
+  function rolling(m, seal = 1) {
     const k = m.q,
       t = sin(pi * k);
-    at(0, -26.8 - 5 * t, 0, 1 + 0.024 * cos(k * pi * 6), 1);
+    const hop = m.combo === 2,
+      ram = m.combo === 3,
+      burst = m.special;
+    const load = burst ? Math.max(0, 1 - smooth((k - 0.36) / 0.09)) : 0;
+    const drive = smooth((k - 0.16) / 0.15) * smooth((0.95 - k) / 0.2);
+    const squash =
+      load * 0.14 + (ram ? 0.11 * drive : hop ? -0.074 * drive : 0);
+    const spin = k * (burst ? 6.8 : ram ? 4.6 : hop ? 4.9 : 3.55);
+    const rise = ram || burst ? 1 : hop ? 0 : 5;
+    at(
+      0,
+      -26.8 - rise * t + 26 * squash,
+      0,
+      1 + 0.024 * cos(k * pi * 6) + squash,
+      1 - squash,
+    );
+    if (burst || ram || hop) {
+      c.save();
+      c.globalAlpha *= smooth((seal - 0.79) / 0.21);
+      // A flash runs along the shell without protruding through the floor.
+      c.beginPath();
+      c.rect(-48, -48, 96, m.air ? 96 : 75);
+      c.clip();
+      at(0, 0, spin * pi);
+      for (let i = 0; i < (burst ? 5 : hop ? 3 : 2); i++) {
+        c.rotate(pi * (burst ? 0.4 : hop ? 2 / 3 : 1));
+        const r = 28.2 + (burst ? 2.4 : 1) * sin(pi * k * 7);
+        const streak = new Path2D();
+        streak.arc(0, 0, r, -0.72, 0.34);
+        l(streak, burst ? "#fff3b8" : ram ? orange : "#c6faff", 1.8);
+        if (burst) {
+          f("M30 -8 L38 -16 L33 -6 L40 -9 L30 6 L35 -4 L30 -1Z", lemon);
+        }
+      }
+      pop();
+      c.restore();
+    }
     e(0, 0, 26.6, 26.6, ink, ink, 1.3);
     e(0, 0, 25.3, 25.3, yellow);
-    at(0, 0, k * pi * 3.55);
+    at(0, 0, spin * pi);
     for (let i = 0; i < 5; i++) {
       at(0, 0, i * pi * 0.4);
       f("M-2 -25Q7 -14 1 -5L3 -4Q10 -13 2 -25Z", ochre);
@@ -537,7 +631,42 @@ window.paintSetD = (() => {
     l("M-4 -2Q-3 -4 .5 -4.7", spark, 0.86);
     f("M-25 3Q1 22 25 3Q21 22 2 26Q-23 25 -25 3Z", "#81262e44");
     l("M-20 -13Q-15 -21 -6 -23", "#fcfff9d5", 1.7);
+    if (burst || ram || hop) {
+      at(0, 0, -spin * pi * 0.6);
+      e(0, 0, 6, 6, burst ? spark : ram ? orange : lemon);
+      if (burst) badge(0, 0, 6.7);
+      else if (hop) l("M-4 1L0 -3L4 1M-3 4L0 1L3 4", ink, 1.45);
+      else p("M-6 -2H-2L-3 -6L5 0L-3 6L-2 2H-6Z", lemon, ink, 0.65);
+      pop();
+    }
     pop();
+  }
+  // Close the two armor plates over the retreating limbs, then reverse
+  // the same joint action on release instead of cutting between silhouettes.
+  function seal(m) {
+    const closed = smooth((m.fold - 0.24) / 0.71);
+    if (closed === 0) return shell(m);
+    if (closed === 1) return rolling(m);
+    const gap = 27 * (1 - closed);
+    e(0, -26.3, 23 * closed, 22 * closed, ink);
+    c.save();
+    c.translate(0, -9 * closed);
+    c.scale(1 - 0.36 * closed, 1 - 0.31 * closed);
+    shell(m);
+    c.restore();
+    c.save();
+    c.beginPath();
+    c.rect(-62, -80, 62 - gap, 90);
+    c.rect(gap, -80, 62 - gap, 90);
+    c.clip();
+    rolling(m, closed);
+    c.restore();
+    // The leading edges stay attached to the outside of the torso.
+    const ry = 20 * sin(pi * closed);
+    if (ry > 3.4) {
+      shield(-gap, -31, 0, 4.5 * sin(pi * closed), ry);
+      shield(gap, -31, 0, 4.5 * sin(pi * closed), ry);
+    }
   }
   return function paintSetD(ctx, id, t, state, progress = 0, motion) {
     if (id !== 3 && id !== 4) return;
@@ -558,13 +687,33 @@ window.paintSetD = (() => {
       q = Math.max(0, Math.min(1, progress));
     const breathe = sin(4.2 * t + id) * 0.7,
       phase = motion?.phase ?? t * (fireman ? 13.5 : 11.45);
-    const strike =
-      attack && fireman
+    const special = attack && !!motion?.special,
+      combo = attack && !special ? motion?.combo || 0 : 0,
+      nova =
+        special && fireman
+          ? smooth((q - 0.19) / 0.21) * smooth((1 - q) / 0.31)
+          : 0;
+    const strike = special
+      ? nova
+      : attack && fireman
         ? smooth((q - 0.09) / 0.2) * (1 - smooth((q - 0.56) / 0.44))
         : 0;
-    const wind = attack ? sin(pi * Math.min(1, q / 0.24)) : 0;
+    const wind = attack
+      ? sin(pi * Math.min(1, q / (special ? 0.37 : 0.24)))
+      : 0;
+    const split = combo === 2 ? strike : 0,
+      heavy = combo === 3 ? strike : 0;
+    const curl = special
+      ? 0.34
+      : combo === 3
+        ? 0.27
+        : combo === 2
+          ? 0.21
+          : combo
+            ? 0.173
+            : 0.126;
     const fold =
-      attack && !fireman ? smooth(q / 0.126) * smooth((1 - q) / 0.126) : 0;
+      attack && !fireman ? smooth(q / curl) * smooth((1 - q) / 0.126) : 0;
     const hurt = hit ? sin(pi * q) : 0;
     const landing = motion?.landing ?? 0,
       apex = motion?.apex ?? 0;
@@ -575,18 +724,30 @@ window.paintSetD = (() => {
       mix(breathe, cos(phase * 2) * 1.58, run) +
       wind * 2 +
       hurt * 2 +
-      strike * 1.5;
+      strike * 1.5 +
+      heavy * 3 -
+      split * 1.7 -
+      nova * 3.7 +
+      (special ? 2.3 * wind : 0);
     const lean =
       landing * 0.135 -
       apex * 0.12 +
       (fireman ? 0.09 : 0.035) +
       run * (fireman ? 0.32 * (1 - 0.84 * strike) : 0.14) +
       strike * 0.2 +
+      0.13 * heavy -
+      0.19 * split -
+      0.34 * nova +
       (air ? 0.17 : 0) -
       wind * 0.24 -
       hurt * 0.36;
     const m = {
       id,
+      combo,
+      special,
+      split,
+      heavy,
+      nova,
       focus: !!motion?.alert,
       gaze: motion?.lookY || 0,
       weak: (motion?.hp ?? 100) <= 30,
@@ -615,6 +776,7 @@ window.paintSetD = (() => {
       hip,
     };
     if (fireman) fire(m);
+    else if (combo || special) seal(m);
     else if (fold > 0.6) rolling(m);
     else shell(m);
     pop();
