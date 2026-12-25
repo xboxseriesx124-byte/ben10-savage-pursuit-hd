@@ -208,7 +208,15 @@ window.paintSetD = (() => {
     pop();
   }
   function fireHead(m) {
-    at(2, -24, -m.lean * 0.7 + 0.04 * m.breathe);
+    at(
+      2,
+      -24,
+      -m.lean * 0.7 +
+        0.04 * m.breathe +
+        0.21 * m.gaze -
+        0.37 * m.hurt +
+        0.21 * m.landing,
+    );
     const t = m.t,
       wave = Math.sin(12 * t),
       curl = Math.sin(19 * t + 0.9);
@@ -218,7 +226,11 @@ window.paintSetD = (() => {
       -5,
       0.075 * wave - 0.38 * m.run - 0.2 * m.strike,
       1,
-      0.79 + 0.054 * curl,
+      0.79 +
+        0.054 * curl +
+        0.27 * m.strike -
+        0.22 * m.hurt -
+        (m.weak ? 0.18 : 0),
     );
     // Glowing embers drift behind the leading flame.
     const ember = (m.t * 2.8) % 1;
@@ -260,13 +272,48 @@ window.paintSetD = (() => {
       0.64,
     );
     f("M-4 -8L-2 -10L-2 -5L0 -2L-3 -3ZM2 -7L4 -9L4 -4L3 -3L1 -3Z", rock);
+    const lid =
+      (1 - 0.92 * m.squint) *
+      (m.focus ? 0.67 + 0.35 * m.strike : m.weak ? 0.69 : 1);
+    at(0, -5.7 + 0.56 * m.gaze, 0, 1, lid);
+    c.translate(0, 5.7);
     p(
       "M-3 -7.8L1 -6L1.5 -4.2L-1 -4.5ZM3 -6L5.9 -7.5L5.2 -5L3.1 -4.4Z",
       white,
       lemon,
       0.72,
     );
-    p("M.1 -.9L2 -.9L4 -1L3 1L1.4 1Z", rock, dark, 0.52);
+    pop();
+    if (lid < 0.29)
+      l("M-2.49 -6.41L1.19 -5.21L-.78 -4.94M3.12 -5.26L5.29 -6.39", dark, 0.88);
+    if (m.hurt > 0.25 || m.strike > 0.26) {
+      p(
+        "M-.72 .02L.92 -1.85L4.26 -1.62L4.72 .32L3.8 1.52L.97 1.24Z",
+        rock,
+        dark,
+        0.77,
+      );
+      f(
+        m.hit
+          ? "M.1 .05L1 -1.22L3.78 -1.09L4 .19Z"
+          : "M.38 .03L.76 .83L3.57 .94L4 .03L2.63 .38L1.29 -.56Z",
+        lemon,
+      );
+    } else {
+      p(
+        "M-.25 -.97L.7 -1.9L3 -1.94L4.72 -.69L3.42 1.2L1.14 1.26Z",
+        rock,
+        dark,
+        0.55,
+      );
+      l(
+        m.focus || m.weak || m.landing > 0.2
+          ? "M.54 -.05L1.56 -.77L3.68 -.43"
+          : "M.45 -.86L1.67 .14L3.19 .01L3.99 -.54",
+        lemon,
+        0.51,
+      );
+    }
     pop();
   }
   function fire(m) {
@@ -436,12 +483,24 @@ window.paintSetD = (() => {
     // Bright narrow eyes set into the two cheek ridges.
     p("M-10 -36L-6 -36L-2 -33L-1 -29L-6 -30L-11 -34Z", ink, ink, 0.8);
     p("M15 -31L16 -35L21 -37L20 -32L18 -30Z", ink, ink, 0.75);
+    const lid =
+      (1 - 0.87 * Math.max(m.squint, m.fold)) *
+      (m.focus ? 0.62 : m.weak ? 0.68 : 1);
+    at(0, -32 + 0.75 * m.gaze, 0, 1, lid);
+    c.translate(0, 32);
     f("M-8 -34L-3 -32L-2 -30L-6 -31ZM16 -31L17 -34L20 -35L18 -32Z", yellow);
     l("M-6 -33L-4 -32M17 -33L18 -34", spark, 0.77);
+    pop();
     l("M-5 -30L-3 -29.6M15 -30L17 -29", shadow, 0.88);
     if (m.hit) {
       p("M-1 -19L3 -21H11L15 -17L11 -14H4Z", "#731636");
       f("M2 -20L6 -20L4 -17ZM8 -20L12 -20L11 -17Z", white);
+    } else if (m.attack || m.landing > 0.3 || m.weak) {
+      p("M-3 -16L0 -19L8 -21L14 -20L17 -16L11 -15L5 -16Z", white, ink, 1.69);
+      l("M0 -17L7 -18.33L14 -18.46", shadow, 0.91);
+    } else if (!m.focus) {
+      l("M-3 -19Q4 -14 16 -18", ink, 2.2);
+      l("M-4 -18L-2 -20", ink, 1.53);
     } else {
       p(
         "M-5 -16Q-.5 -21 3 -20L9 -19.5L14 -20L19 -16L13 -17L4 -17.6Z",
@@ -528,6 +587,14 @@ window.paintSetD = (() => {
       hurt * 0.36;
     const m = {
       id,
+      focus: !!motion?.alert,
+      gaze: motion?.lookY || 0,
+      weak: (motion?.hp ?? 100) <= 30,
+      squint: Math.max(
+        hurt,
+        landing * 0.7,
+        attack ? 0 : 1 - Math.abs((t % 3.8) - 3.45) * 12,
+      ),
       landing,
       apex,
       t,

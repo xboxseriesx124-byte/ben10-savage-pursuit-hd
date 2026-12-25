@@ -17,6 +17,7 @@ window.ClassicWildlife = (() => {
     { sin, cos, PI, min, max } = Math,
     tau = PI * 2;
   let c, anim, q, t, run, alert, dead, stun, lunge, beat;
+  let face;
   const paths = new Map();
   function path(d, fill, line = K, w = 1.45) {
     let p = paths.get(d);
@@ -64,11 +65,44 @@ window.ClassicWildlife = (() => {
   }
   const pop = () => c.restore();
   function glare(x, y, s = 1) {
-    push(x, y, -0.19, s);
-    path("M-4 -2L4 -3Q4 3 0 3Q-3 3 -4 -2Z", wine, K, 1);
-    oval(-0.9, 0.25, 2.3, 2.05, R);
-    oval(-1.35, -0.4, 0.87, 0.69, "#fff3a0");
-    path("M-5 -4L4 -2L7 -6L4 0L-4 -2Z", K, null);
+    const focus = max(alert, lunge, face?.focus || 0);
+    const blink = max(
+      0,
+      1 - Math.abs(((t + (face?.offset || 0)) % 3.61) - 0.3) * 12,
+    );
+    const lid = max(blink * (1 - focus), stun, dead > 0.12 ? 1 : 0);
+    push(x, y, -0.08 - focus * 0.25, s);
+    if (lid > 0.76) {
+      path(
+        stun || dead ? "M-4 -2L2 .5L-4 3" : "M-4 -.5Q0 3 4 -1",
+        null,
+        K,
+        2.6,
+      );
+      path(
+        stun || dead ? "M-4 -2L2 .5L-4 3" : "M-4 -.5Q0 3 4 -1",
+        null,
+        "#ffb054",
+        1,
+      );
+    } else {
+      push(0, 0, 0, 1, 1 - lid - focus * 0.2);
+      path(
+        "M-4.8 -2.2L4.6 -3Q4 3.6 0 3.6Q-4 3.5 -4.8 -2.2Z",
+        focus > 0.5 ? "#ff9d27" : "#ffe6a6",
+        K,
+        1.2,
+      );
+      const u = (face?.x ?? -1) * 1.45,
+        v = (face?.y || 0) * 0.8;
+      oval(u, v + 0.3, 2.42, 2.55, R, wine, 0.78);
+      oval(u, v + 0.3, 1.04 - focus * 0.35, 1.94, K);
+      oval(u - 0.75, v - 0.6, 0.83, 0.78, W);
+      pop();
+      push(0, -2 + 1.9 * focus, -0.19 * focus);
+      path("M-5 -2L3 -1L6 -3L4 .4L-4 .2Z", K, null);
+      pop();
+    }
     pop();
   }
   function tooth(x, y, size, flip = 1) {
@@ -192,7 +226,7 @@ window.ClassicWildlife = (() => {
     path("M-12 -3L-8 0L0 -3L7 -4L4 3L-2 4L-6 10L-13 6Z", K, null);
     glare(-5.5, -0.5, 0.96);
     path("M-15 3L-11 1L-8 3L-10 6L-14 6Z", D, K, 0.95);
-    push(-9, 6, -lunge * 0.23, 1, 1 + lunge * 0.5);
+    push(-9, 6, -(lunge + alert) * 0.23, 1, 0.69 + alert * 0.5 + lunge * 0.8);
     path("M-4 0L6 -1Q4 8 0 8Q-5 8 -4 0Z", K);
     path("M-2 6Q1 3 3 5L1 7Z", R, null);
     tooth(-3, 0, 1.08);
@@ -343,7 +377,13 @@ window.ClassicWildlife = (() => {
     path("M9 -12Q10 -18 13 -15L15 -10L12 -8Z", "#ff907c", null);
     path("M-12 0L-5 -6L3 -8L4 -4L8 -5L4 2L0 3L5 8L-3 5L-6 8L-13 5Z", tan, null);
     glare(-4, -2.7, 1.25);
-    push(-9, 6, -0.13 - lunge * 0.53 - alert * 0.19);
+    push(
+      -9,
+      6,
+      -0.13 - lunge * 0.53 - alert * 0.35,
+      1,
+      0.77 + alert * 0.4 + stun * 0.22,
+    );
     path("M-4 -2L7 -3L10 4L3 10L-5 10L-7 7Z", fur, K, 1.68);
     path("M-5 0L6 -1L4 7L-6 8Z", wine, null);
     tooth(1, 8, 0.87, -1);
@@ -544,13 +584,17 @@ window.ClassicWildlife = (() => {
     spit: () => bolt("spit"),
     dart: () => bolt("dart"),
   };
-  function draw(ctx, type, time, state, progress) {
+  function draw(ctx, type, time, state, progress, expression = null) {
+    face = expression;
     c = ctx;
     anim = state;
     q = progress;
     t = time;
     run = anim === "WALK" || type === "runner";
-    alert = anim === "ALERT" ? sin(PI * q * 0.93) : 0;
+    alert = max(
+      anim === "ALERT" ? sin(PI * q * 0.93) : 0,
+      (face?.focus || 0) * 0.72,
+    );
     stun = anim === "HIT" ? sin(PI * q) : 0;
     dead = anim === "DIE" ? q : 0;
     lunge = anim === "SHOOT" ? sin(PI * q) ** 2 : 0;

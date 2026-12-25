@@ -169,13 +169,18 @@ window.Wrist = (() => {
       from !== v.from ||
       m.hp <= 0 ||
       v.current !== m.form ||
-      !model(from).watchAvailable ||
-      m.rolling
+      !model(from).watchAvailable
     ) {
       close();
       return;
     }
     v.hero = m;
+    // Keep the live dial responsive while rolling. The gesture resumes
+    // after the roll so the same arms never play two poses at once.
+    if (m.rolling) {
+      m.motion.watch = null;
+      return;
+    }
     const pos = model(from).viewportPosition,
       box = v.bounds;
     root.classList.toggle(

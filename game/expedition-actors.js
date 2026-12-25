@@ -105,6 +105,12 @@
     back();
   }
   // Segmented counterweight: the last three links rotate forward during a sting.
+  let aperture, scan;
+  // Keep the glowing eyes inside their own visor, including during recoil.
+  function visor(y) {
+    part(0, y, 0, 1, aperture);
+    c.translate(0, -y);
+  }
   function scorpion() {
     const x = -4 + hit * 4 - wind * 1.5 - hurt * 3,
       y = -13 + 0.5 * beat + wind * 2 - hit + move * sin(t * 22);
@@ -189,11 +195,15 @@
     panel("M1 -6L-1 -13L7 -11L13 -13L18 -5L17 0L12 4L5 1Z", burn);
     color("M0 -11L6 -9L13 -11L16 -6L10 -7L7 -5Z", hot);
     color("M4 -7L12 -4L17 -6L16 -1L10 1L5 -2Z", K);
+    visor(-2.83);
     color(
       "M6 -5L12 -3L11 -1L8 -2ZM14 -3L16 -4L15 -2Z",
       charge > 0.48 ? white : lime,
     );
-    panel("M10 2L14 1L16 6L12 4Z", sil, 1);
+    back();
+    part(12, 2, 0.34 * hurt - 0.32 * wind + 0.41 * hit);
+    panel("M-2 0L2 -1L4 4Z", sil, 1);
+    back();
     back();
     legs(false);
     claw(false);
@@ -245,8 +255,10 @@
     panel("M2 -5L10 -10L18 -9L22 -6L29 -9L26 -2L16 2L9 1Z", deep, 1.3);
     color("M5 -6L10 -9L18 -8L21 -6L12 -5Z", sea);
     color("M9 -6L20 -4L18 0L13 -1Z", K);
+    visor(-2.99);
     color("M11 -5L18 -3L16 -1L13 -2Z", charge > 0.33 ? white : flare);
-    part(18, 4, 0.24 * wind + 0.35 * hit);
+    back();
+    part(18, 4, 0.24 * wind + 0.35 * hit - 0.29 * hurt);
     panel("M-4 1L2 -2L10 -2L15 -6L11 1L3 3Z", gl, 1.2);
     back();
     if (charge > 0.2) glint(29, 0, charge * 6, white);
@@ -278,8 +290,10 @@
     color("M-17 -10L-10 -15H4L10 -12L-5 -12L-14 -5Z", orchid);
     color("M-15 -3L-7 3L10 2L13 9L0 11L-9 8Z", wine);
     panel("M-4 -11L10 -11L17 -6L16 1L3 3L-6 -3Z", K, 1.3);
+    visor(-5);
     color("M-2 -8L10 -6L15 -8L14 -4L8 -2L2 -3Z", charge > 0.34 ? white : pink);
-    ellipse(9, -5, 1.7, 1.9, white);
+    ellipse(8 + 4 * scan, -5, 1.66, 1.9, charge > 0.34 ? pink : white);
+    back();
     slash("M-15 0L-11 -4M-15 -4L-11 -8", K, 1.55);
     part(0, 6, 0.04 * beat + hit * 0.1);
     panel("M-9 -5H17L24 -7H30V7H19L14 5H-9Z", steel);
@@ -438,9 +452,16 @@
     );
     color("M-18 -9L-13 -16L1 -12L12 -16L19 -10L9 -7L3 -4L-5 -9Z", burn);
     color("M-15 -7L4 -2L18 -8L15 1L5 5L-11 1Z", K);
+    visor(-0.79);
     color("M-12 -4L1 0L-2 3L-9 0ZM8 0L17 -5L14 0L9 3Z", ember);
+    back();
+    // A blast forces the two halves of the lava mask apart.
+    const gape = 1.63 * wind + 4.42 * hit + 1.11 * hurt;
+    if (gape > 0.53) panel("M-11 6L1 4L16 4L12 14L-6 14Z", ember, 1.63);
+    part(0, gape);
     panel("M-13 6L-4 5L5 8L16 4L16 13L9 20L-6 17L-12 13Z", coal, 2);
     slash("M-9 8L-2 10L2 8L8 11L14 8M0 14L7 16", hot, 2.35);
+    back();
     slash("M-15 -12L-8 -13L-3 -10M6 -11L12 -13", hot, 2);
     back();
     back();
@@ -574,7 +595,7 @@
     blade(-6, -6, -0.97, 16, 29, sea, blue);
     blade(-9, 5, -1.42, 15, 22, ice, blue);
     blade(7, -13, 0.1, 10, 15, ice, sea);
-    part(5, 7, 0.17 + 0.16 * wind + 0.49 * hit + 0.05 * beat);
+    part(5, 7, 0.17 + 0.16 * wind + 0.49 * hit + 0.05 * beat + 0.13 * hurt);
     panel("M-9 -4L10 -1L34 0L31 6L14 11L-5 7Z", deep);
     color("M-6 3L21 3L31 2L28 5L11 9Z", sea);
     panel("M14 2L16 -4L20 2M24 2L25 -3L28 1", white, 1.4);
@@ -589,8 +610,11 @@
     );
     color("M-22 6L-14 -1L-3 3L12 1L4 11L-6 8L-11 15L-16 6Z", deep);
     panel("M-8 -9L16 -4L20 -6L16 2L6 3L-2 -2Z", K, 1.7);
+    visor(-2.71);
     color("M0 -6L14 -3L12 0L7 0Z", charge > 0.47 ? white : flare);
+    c.translate(1.88 * scan, 0);
     color("M8 -4L11 -4L10 1L8 -1Z", K);
+    back();
     color("M17 1L32 0L34 4L13 5Z", sea);
     color("M30 -1L35 0L34 2L31 2Z", K);
     panel("M13 7L19 7L17 15ZM27 7L33 7L29 13Z", white, 1.55);
@@ -744,7 +768,7 @@
       color("M-19 0L-10 3L1 4L-5 8L-14 5Z", night);
       back();
     }
-    part(6, 10, 0.18 + wind * 0.12 + hit * 0.41);
+    part(6, 10, 0.18 + wind * 0.12 + hit * 0.41 + 0.19 * hurt);
     panel("M-13 -3L17 -5L24 -2L22 8L10 14L-5 11L-11 3Z", steel, 2.5);
     color("M2 5L20 1L18 6L8 9Z", orchid);
     panel("M7 0L10 -8L13 0M16 0L20 -6L22 1", sil, 1.5);
@@ -760,11 +784,14 @@
       night,
     );
     panel("M-13 -14L6 -12L15 -6L21 -10L24 -6L21 1L11 4L-2 1L-10 -6Z", K, 2);
+    visor(-4.04);
     color(
       "M-7 -9L7 -7L13 -3L8 0L1 -2ZM16 -3L21 -7L20 -2Z",
       charge > 0.3 ? white : pink,
     );
+    c.translate(2 * scan, 0.4 * scan);
     slash("M-2 -6L5 -5", white, 1.6);
+    back();
     panel("M2 3L12 1L21 -2L31 1L29 7L20 11L8 8Z", sil, 1.8);
     color("M10 4L20 0L27 2L23 5Z", white);
     color("M24 1L32 2L31 6L27 7L23 4Z", K);
@@ -815,6 +842,14 @@
     throb = sin(t * 8);
     charge = wind + 0.52 * hit;
     fall = state === "dead" ? p : 0;
+    const blink =
+      state === "idle" || move
+        ? max(0, 1 - Math.abs((t % 4.12) - 3.66) * 11)
+        : 0;
+    const mechanical = type === "sentry" || type === "basalt";
+    const close = max(hurt, min(1, fall * 5), mechanical ? 0 : blink);
+    aperture = (1 - 0.94 * close) * (1 - 0.44 * wind + 0.11 * hit);
+    scan = (1 - wind - hit) * sin(t * 2.9) + wind;
     const big = type === "basalt" || type === "frost" || type === "coil";
     edge = big ? 2.75 : 1.55;
     c.save();

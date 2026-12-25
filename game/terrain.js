@@ -23,6 +23,8 @@ window.Terrain = (() => {
         blocks.push({ x, y, w, h, r: x + w, b: y + h });
       }
       for (const r of cell.terrain || []) add(r);
+      // A halfway perch keeps the upper return route open to untransformed Ben.
+      if (tag === "mc_screen_level_02_11_3") add([227, 106, 120, 20]);
       if (cell.collision_panus)
         hazards.push([
           dx + cell.collision_panus[0],

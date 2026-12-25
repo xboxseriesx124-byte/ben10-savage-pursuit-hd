@@ -24,6 +24,7 @@
     return max(0, (layered ? -1 : 1) * sin(angle));
   }
   let c, t, s, q, w, move, jump, fall, air, strike, wind, hurt, idle;
+  let focused, weak, lookY;
   function path(d, f, b = K, n = w) {
     let p = paths.get(d);
     if (!p) {
@@ -185,13 +186,37 @@
   }
   function galvanEye(x, y, r, angle) {
     const blink = max(0, 1 - abs((t % 4.1) - 3.45) * 13);
-    at(x, y, angle, r / 5, r / 5);
+    const focus = max(strike, wind, focused ? 0.69 : 0);
+    const tilt = focus * 0.29 + land * 0.13 - (weak ? 0.21 : 0);
+    at(x, y, angle + (x > 0 ? -tilt : tilt), r / 5, r / 5);
     oval(0, 0, 5.59, 5.04, gray, K, 1.1);
     oval(0.12, 0.03, 4.92, 4.34, pale);
-    c.scale(1, 1 - 0.85 * max(blink, hurt * 0.77));
+    const lid =
+      1 -
+      max(
+        blink * 0.94,
+        hurt * 0.95,
+        land * 0.65,
+        focus * 0.39,
+        weak ? 0.28 : 0,
+      );
+    if (lid < 0.26) {
+      line("M-3.9 -.75Q-.08 1.08 4.27 -.64", K, 0.84);
+      pop();
+      return;
+    }
+    c.scale(1, lid);
     oval(0.6, 0.42, 4.5, 4.02, yellow, K, 0.88);
     fill("M-3.25 2.2Q.04 4.91 4.47 .9Q1.8 6.5 -3.25 2.2Z", lime);
+    at(
+      0.27 * focus,
+      (1.44 - 0.56 * focus) * lookY + (weak ? 0.62 : 0),
+      0,
+      1,
+      1 - 0.33 * focus,
+    );
     fill("M-2.66 -.62L4 -.38L4.3 1.36L-2.6 1.01Z", K);
+    pop();
     oval(-1.64, -1.52, 1.35, 0.61, W);
     pop();
   }
@@ -218,7 +243,12 @@
     at(
       x + 5 + move * 0.92,
       y - 14.67 + 0.47 * idle + wind * 0.4,
-      move * 0.14 - strike * 0.06 - 0.41 * hurt - 0.18 * jump + 0.16 * fall,
+      move * 0.14 -
+        strike * 0.06 -
+        0.41 * hurt -
+        0.18 * jump +
+        0.16 * fall +
+        0.22 * lookY,
     );
     path(
       "M-9 -3Q-9.5 -8 1 -8Q10 -9 11 -3L10 .6L6.17 6L5.6 8L.91 8L-.64 6L-7 3Z",
@@ -229,23 +259,46 @@
     fill("M-1.2 -8L1.97 -8L4.11 -6L4.23 -1L2.27 1L1.65 -4Z", K);
     galvanEye(8.67, -2.25, 3.95, -0.16);
     galvanEye(-3.97, -2.52, 5.62, 0.09);
-    line(
-      "M-2 4.33L.03 4.61M-1 5.22L.8 5.44M1.8 6.2Q3.76 5.65 5.4 6.36",
-      slate,
-      0.59,
-    );
+    line("M-2 4.33L.03 4.61M-1 5.22L.8 5.44", slate, 0.59);
+    if (hurt > 0.23 || land > 0.34)
+      path("M.68 6.1Q2.1 3.8 5.21 5.01L5.74 6.61Z", W, K, 0.64);
+    else if (strike > 0.2 || weak) {
+      path(
+        "M1.1 4.8Q3.2 3.33 6.07 4.67Q5.91 7.01 4.06 7.07L1.4 6.69Z",
+        K,
+        K,
+        0.59,
+      );
+      fill("M1.91 6.32Q3.6 5.16 4.78 6.44L4.04 6.72Z", "#ec6578");
+    } else
+      line(
+        focused || wind > 0.12
+          ? "M.87 5.93Q3.67 4.69 5.4 5.57"
+          : "M.84 4.27Q2.21 6.27 5.86 5.01",
+        K,
+        0.83,
+      );
     pop();
     if (shotEase) galvanArm(x - 2, y - 4.8, true);
   }
   // Four eye stalks independently track the target and converge before spitting.
   function stalk(x, y, r, l, near) {
+    r +=
+      0.32 * lookY +
+      (weak ? 0.24 : 0) +
+      Math.sign(r) * (0.32 * hurt - 0.18 * land);
     at(x, y, r, l / 10, 1);
     path("M0 -1L3 -2.52L8 -1.32L10 -.4L10 1L3 .43L-1 1Z", leaf, K, 0.98);
     fill("M.06 -.48L3 -1.94L7 -.91L3.46 -.8Z", lime);
     at(10, 0, -r, 0.96 + wind * 0.22, near ? 1 : 0.88);
     oval(0, 0, 2.23, 2.33, black, K, 0.72);
+    const blink = max(0, 1 - abs((t % 4) - (near ? 3.14 : 3.21)) * 12);
+    c.scale(
+      1,
+      1 - max(0.91 * hurt, 0.67 * land, 0.82 * blink, focused ? 0.28 : 0),
+    );
     oval(0.28, -0.08, 1.83, 1.66, wind > 0.6 ? W : yellow);
-    oval(1.06, 0, 0.58, 1.5, K);
+    oval(1.06, 0.57 * lookY, focused ? 0.36 : 0.58, 1.42, K);
     oval(0.04, -0.89, 0.55, 0.42, W);
     if (strike > 0.35) {
       oval(2.62, 0, 0.77 + strike, 0.61 + wind, lime);
@@ -349,7 +402,9 @@
     path("M-9 0Q-11 -11 0 -11Q10 -12 12 -2L10 7L4 13L-3 10L-9 5Z", black);
     fill("M-8 -3L-5 -8L1 -10L7 -8L3 -7L-1 -4L-4 6L-7 3Z", slate);
     line("M-5 -5L-3 -7L.2 -8", gray, 0.93);
-    path("M-1 8L6 10L11 5L10 10L6 11L7 15L2 12Z", leaf, K, 1.2);
+    at(3, 7, 0.3 * strike - 0.17 * wind - 0.25 * hurt + 0.14 * lookY);
+    path("M-4 1L3 3L8 -2L7 3L3 4L4 8L-1 5Z", leaf, K, 1.2);
+    pop();
     disc(6, -2.6, 5.58, 0.79, 0.03);
     pop();
     stalk(1, -9, -0.92 + 0.62 * strike + 0.06 * idle, 12, true);
@@ -437,7 +492,7 @@
   }
   function maw(open) {
     // Jaws hinge independently at the rear of the skull. They snap shut on impact.
-    at(0, 0, 0, 1 + strike * 0.34 + open * 0.13, 1 + open * 0.14);
+    at(0, 0, lookY * 0.18, 1 + strike * 0.34 + open * 0.13, 1 + open * 0.14);
     path("M-4 -1L10 -6L18 -2L14 5L8 9L-3 5Z", "#491939", K, 1.3);
     fill("M1 4L3 2L8 1L14 2L10 6L2 6Z", "#e24463");
     at(-4, 0, 0.06 + open * 0.65);
@@ -459,9 +514,22 @@
     fill("M-5 -6L1 -9L-.05 -3L4 -.3L1 .01L-1 3L-5 1Z", sea);
     fill("M3 -8L8 -11L15 -10L19 -7L16 -8L10 -8L8 -6Z", W);
     line("M-3 -1L-2.15 -4M-1.14 -1L-.2 -4", cold, 0.78);
-    path("M3 -7L11 -4Q8 .2 5 -3Z", lime, K, 1.1);
-    path("M17 -5L20 -6L20 -4L18 -3Z", lime, K, 0.86);
-    oval(8, -3.99, 0.68, 1.44, K);
+    const blink = max(0, 1 - abs((t % 3.97) - 3.02) * 12);
+    const lid =
+      1 -
+      max(
+        0.93 * hurt,
+        0.89 * blink,
+        0.48 * land,
+        weak ? 0.36 : 0,
+        focused ? 0.27 : 0,
+      );
+    at(0, -4 + 0.4 * lookY, 0, 1, lid);
+    path("M3 -3L11 0Q8 4.2 5 1Z", strike > 0.31 ? yellow : lime, K, 1.1);
+    path("M17 -1L20 -2L20 0L18 1Z", lime, K, 0.86);
+    oval(8, 0.25 * lookY, focused ? 0.51 : 0.78, 1.44, K);
+    pop();
+    if (lid < 0.26) line("M4 -5L10 -3.8L6 -3M17 -3.96L20 -4.88", K, 0.89);
     path(
       "M1 -.93L5 .27L8 -.12L12 .72L17 -.15L22 -.9L21 2L19 1L17 3L14 1L12 3.25L9 .94L7 2.9L5 1L4 2.37Z",
       W,
@@ -472,7 +540,15 @@
     at(6, -10, 0.19 * sin(t * 4.98) - strike * 0.13);
     line("M0 0Q-3 -13 8 -8L12 -5", K, 2.56);
     line("M0 0Q-3 -13 8 -8L12 -5", fin, 1.01);
-    oval(12, -5, 2.5, 2.6, yellow, K, 0.97);
+    oval(
+      12,
+      -5,
+      2.5 + strike,
+      2.6 + strike,
+      hurt > 0.4 ? sea : focused ? W : yellow,
+      K,
+      0.97,
+    );
     oval(11.56, -5.7, 0.89, 0.85, W);
     pop();
     pop();
@@ -491,7 +567,11 @@
       open =
         s === "attack"
           ? max(0, sin(PI * min(1, q / 0.376)))
-          : 0.055 + 0.045 * idle;
+          : 0.055 +
+            0.045 * idle +
+            0.4 * hurt +
+            (focused ? 0.18 : 0) +
+            (weak ? 0.11 * (1 + sin(9 * t)) : 0);
     fishLeg(x + 3, y, 1);
     fishLeg(x - 3, y, -1);
     fishArm(x + 10, y - 14, false);
@@ -547,6 +627,9 @@
     const pace = min(1, max(0, motion?.speed ?? 1));
     move = locomotion === "move" ? pace : 0;
     land = motion?.landing || 0;
+    focused = !!motion?.alert;
+    weak = (motion?.hp ?? 100) <= 30;
+    lookY = motion?.lookY || 0;
     const flight = min(1, max(0, motion?.airQ ?? 0));
     const ease = flight * flight * (3 - 2 * flight);
     apex = motion?.apex ?? (locomotion === "jump" && layered ? ease : 0);

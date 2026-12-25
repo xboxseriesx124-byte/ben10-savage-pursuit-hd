@@ -7,7 +7,7 @@ import os, shutil, sys
 from playwright.sync_api import sync_playwright
 
 base = Path(__file__).resolve().parents[1]
-apk = Path(sys.argv[1]) if len(sys.argv) > 1 else base / "Ben10-HD-v5.2-Experimental.apk"
+apk = Path(sys.argv[1]) if len(sys.argv) > 1 else base / "Ben10-HD-v5.3-Experimental.apk"
 bundle = ZipFile(apk)
 origin = "https://appassets.androidplatform.net"
 ua = "Mozilla/5.0 (Linux; Android 14; Pixel 7 Build/UP1A.231005.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/132.0.0.0 Mobile Safari/537.36 PursuitAndroid/5"

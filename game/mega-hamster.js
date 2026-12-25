@@ -100,12 +100,23 @@ window.paintHamster = (() => {
       l("M-21 3L-19 4", clay, 1);
       return;
     }
-    at(x, y, 0, r / 6, r / 6);
+    const main = r > 4,
+      focus = m.focus;
+    const blink = (1 - focus) * pulse(0.08, 0.14, 0.17, 0.24, m.t % 3.46);
+    const open = Math.max(
+      0.08,
+      1 - 0.94 * Math.max(blink, m.hurt) - 0.24 * focus,
+    );
+    at(x, y, -focus * 0.29, r / 6, (r / 6) * open);
     e(0, 0, 7.5, 7.3, plum, ink, 1.5);
     e(-0.5, -0.7, 5.8, 5.6, "#c9132b");
     e(-1, 0, 4.6, 4.4, red);
     glow(-1, 0, 10 + m.rage * 4, "255,53,19", 0.64 + 0.15 * m.flash);
     e(-2, 0.2, 2.8, 3, "#ffbd61");
+    if (main) {
+      e(-2.3, 0.3, 1.9 - 0.85 * focus, 2.85, plum);
+      p("M-7 -4Q-1 -2 6 -6L8 -9L-2 -8Z", clay, ink, 1.3);
+    }
     e(-2.5, -1.5, 1.8, 1.6, white);
     e(1.5, 1.8, 0.77, 0.72, cream);
     pop();
@@ -503,7 +514,7 @@ window.paintHamster = (() => {
     soundWaves(m);
     pop();
   }
-  return function paintHamster(ctx, t, anim, q = 0, phase = 1) {
+  return function paintHamster(ctx, t, anim, q = 0, phase = 1, face = null) {
     c = ctx;
     c.save();
     c.lineJoin = c.lineCap = "round";
@@ -598,6 +609,8 @@ window.paintHamster = (() => {
     const m = {
       t,
       rage,
+      focus: face?.focus ?? Math.max(call, aim),
+      hurt: Math.max(recoil, face?.hurt || 0),
       breath,
       flash,
       running,

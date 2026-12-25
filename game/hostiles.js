@@ -84,6 +84,12 @@
   function end() {
     c.restore();
   }
+  let lid, shutter, scan;
+  // Anchor eyelids to the skull so a flinch stays aligned during recoil.
+  function lids(y) {
+    part(0, y, 0, 1, lid);
+    c.translate(0, -y);
+  }
   function crystal(x, y, r, a, h, tech = false) {
     part(x, y, r, a / 10, h / 20);
     paint(
@@ -161,7 +167,7 @@
     area("M-17 -7Q-12 -16 -4 -13L-8 -11L-5 -10Z", lilac);
     area("M-2 -14L1 -13L-5 -6L-13 -3L-6 -8Z", G);
     ink("M-11 .5L-8 -3L-4 -4L2 -12", K, 1.2);
-    part(7, -4, 0.21 * wind - 0.26 * hit);
+    part(7, -4, 0.21 * wind - 0.26 * hit - 0.38 * stun);
     paint("M-6 0L-4 -6L2 -10L9 -8L14 -2L12 5L9 8L-.5 7Z", V);
     area("M-4 0L0 -7L4 -8L-1 0L8 6H0Z", plum);
     area("M-2 -6L3 -9L7 -8L3 -7L1 -4Z", lilac);
@@ -173,8 +179,10 @@
     area("M1 1L6 2L8 1L6 3Z", W);
     end();
     paint("M-1 -3L10 -.5L8 4L2 4L-2 .5Z", K);
-    area("M.3 -1.6L8.8 .3L6.7 2.95L3.5 2.5Z", R);
-    oval(6.05, 0.9, 0.92, 1.3, W);
+    lids(0.74);
+    area("M.3 -1.6L8.8 .3L6.7 2.95L3.5 2.5Z", hit > 0.25 ? gold : R);
+    oval(6.05 + 0.78 * scan, 0.9, 0.92, 1.3, W);
+    end();
     lens(-3, 3, 1.86);
     end();
     end();
@@ -230,14 +238,19 @@
     crystal(3, -6, -0.28, 5.9, 10);
     waspWing(-1, -4, 0.05 + 0.42 * flap, 0.9, 0.88);
     waspWing(-4, -2, -0.5 + flap * 0.45, 0.7, 0.58);
-    part(11, -3, -0.12 * wind + hit * 0.22);
+    part(11, -3, -0.12 * wind + hit * 0.22 - 0.33 * stun);
     ink("M-1 -5Q-4 -13 4 -13M4 -6L6 -13L11 -15", K, 1.6);
     oval(11, -15, 1.23, 1.2, G);
     paint("M-6 0L-5 -6L2 -9L8 -6L11 1L8 6L1 7L-5 4Z", gold);
     area("M.3 -7L5 -6L3 -5L-2 -4Z", W);
     area("M9 1L2 2L-4 -1L-3 4L4 6L8 5Z", amber);
-    paint("M-4 -4Q1 -4 6 .5Q5 5 0 4Q-4.5 2 -4 -4Z", R);
-    area("M-2 -2L2 0L1 2L-.6 1Z", W);
+    if (lid < 0.28) ink("M-3 -1L4 .9L-.2 1.8", K, 1.47);
+    else {
+      lids(0.17);
+      paint("M-4 -4Q1 -4 6 .5Q5 5 0 4Q-4.5 2 -4 -4Z", hit > 0.25 ? amber : R);
+      area("M-2 -2L2 0L1 2L-.6 1Z", W);
+      end();
+    }
     area("M6 -4L9 -.5L8 2L6 -1Z", K);
     paint("M3 6L11 3L9 9L7 7L5 10Z", M, K, 1.1);
     end();
@@ -293,7 +306,7 @@
     );
     crystal(-8, -5, -0.81, 5, 10);
     crystal(6, -3, 0.56, 5, 12);
-    part(x, y, -wind * 0.27 + hit * 0.12);
+    part(x, y, -wind * 0.27 + hit * 0.12 - stun * 0.29);
     crystal(-11, -4, -0.91, 8, 15);
     crystal(-5, -10, -0.37, 9, 14);
     crystal(1, -8, 0.22, 6, 13);
@@ -319,9 +332,14 @@
       ruby,
     );
     area("M-5 -10L.7 -14L9 -15L7 -12L4 -13L2 -11L-2 -11Z", "#ffb09b");
-    paint("M1 -10L15 -6Q10 0 3 -4Z", Y, K, 1.5);
-    oval(9.2, -5.81, 1.2, 2, K);
-    oval(8.8, -6.4, 0.62, 0.69, W);
+    if (lid < 0.28) ink("M2 -7L13 -5.72L6 -4.26", K, 1.67);
+    else {
+      lids(-6);
+      paint("M1 -10L15 -6Q10 0 3 -4Z", Y, K, 1.5);
+      oval(9.2 + scan, -5.81, 1.2 - 0.46 * wind, 2, K);
+      oval(8.8 + scan, -6.4, 0.62, 0.69, W);
+      end();
+    }
     oval(-4, -5, 1.6, 1.6, gold);
     oval(-5, -1, 1, 1, gold);
     end();
@@ -366,8 +384,11 @@
     paint("M-10 -2L-8 -11L-3 -15L7 -14L12 -8L12 1L8 6L-4 4Z", orange);
     area("M-7 -8L-3 -13L5 -12L9 -9Z", "#ff865c");
     area("M-7 -7L12 -6L12 .5L9 4L4 5L1 1L-6 1Z", K);
-    area("M-3 -5L11 -4L10 -1L3 .5Z", R);
-    ink("M4 -3L9 -3", W, 1.42);
+    part(0, -2.47, 0, 1, shutter);
+    area("M-3 -2.53L11 -1.53L10 1.47L3 2.97Z", hit > 0.24 ? gold : R);
+    c.translate(2.4 * scan, 0);
+    ink("M2 -.27H7", W, 1.42);
+    end();
     bolt(-6, -3, 2.2);
     area("M3 1L10 .5L8 3H4Z", S);
     end();
@@ -479,16 +500,27 @@
     );
     ink("M-35 -16L-31 -9L-22 -10L-17 -20L-10 -17L0 -22", K, 2.05);
     for (let j = 0; j < 3; j++) lens(-23 + j * 8, -16 - j * 3, 3.8);
-    part(15, -6, -0.06 * wind + 0.08 * hit);
+    part(15, -6, -0.06 * wind + 0.08 * hit - 0.32 * stun);
     paint("M-16 -6L2 -15L20 -10L25 1L22 12L13 19L-5 15L-15 4Z", N);
+    const gape = 0.24 * wind + hit + 0.61 * stun;
+    part(0, 5, 0, 1, 1 + 0.41 * gape);
+    c.translate(0, -5);
     paint("M-9 6L-2 7L3 11L12 7L22 4L17 14L12 17L-1 13Z", K);
+    if (gape > 0.31) area("M-.7 12L4 11L10 12L15 10L12 16L3 14Z", ruby);
     area("M-8 7L-3 8L-3 13L2 10L5 15L9 10L12 14L15 8L17 11L21 5L12 8L4 10Z", W);
+    end();
     paint("M-13 -8L-18 -23L-9 -28L-2 -22L-1 -11Z", orange);
     paint("M12 -13L9 -25L16 -29L23 -27L24 -14Z", orange);
-    paint("M-15 -22L-1 -17Q-3 -8 -9 -11Z", Y);
-    paint("M13 -17L22 -22L21 -12L15 -11Z", Y);
-    oval(-6, -15, 1.6, 3, K);
-    oval(18.7, -16.3, 1.46, 3, K);
+    if (lid < 0.28)
+      ink("M-14 -18L-3 -15L-9 -14M14 -16L22 -18M14 -16L20 -14", K, 2.26);
+    else {
+      lids(-16);
+      paint("M-15 -22L-1 -17Q-3 -8 -9 -11Z", Y);
+      paint("M13 -17L22 -22L21 -12L15 -11Z", Y);
+      oval(-6 + scan, -15, 1.6 - 0.62 * wind, 3, K);
+      oval(18.7 + 0.78 * scan, -16.3, 1.46 - 0.53 * wind, 3, K);
+      end();
+    }
     paint(
       "M-16 -11L-3 -8L3 -12L10 -8L23 -12L27 -7L20 -2L7 5L1 5L-12 -1Z",
       "#ff803d",
@@ -613,11 +645,22 @@
       plum,
     );
     area("M-13 0L-4 -8L16 -5L14 4L7 12L-3 10Z", N);
-    paint("M-13 -5L3 1Q0 8 -8 4Z", A, K, 1.75);
-    paint("M8 1L17 -5Q17 5 10 5Z", A, K, 1.74);
-    oval(-2, 0.96, 1.55, 2.64, K);
-    oval(13, 0.3, 1.34, 2.46, K);
+    if (lid < 0.28)
+      ink("M-12 -.8L1 1L-8 2.6M9 1L16 -.5M9 1L14 2.97", lilac, 1.92);
+    else {
+      lids(0.87);
+      paint("M-13 -5L3 1Q0 8 -8 4Z", A, K, 1.75);
+      paint("M8 1L17 -5Q17 5 10 5Z", A, K, 1.74);
+      oval(-2 + scan, 0.96, 1.55 - 0.47 * wind, 2.64, K);
+      oval(13 + scan, 0.3, 1.34 - 0.45 * wind, 2.46, K);
+      end();
+    }
+    part(4, 8, 0, 1 + 0.31 * hit - 0.17 * wind, 1 + 0.27 * stun);
+    if (hit > 0.16 || stun > 0.32)
+      oval(0, 1.8, 4.55, 2.19 + hit, ruby, K, 1.59);
+    c.translate(-4, -8);
     area("M-6 6L1 8L2 14L-2 11Z M8 8L14 5L11 11L7 14Z", W);
+    end();
     paint(
       "M-19 -22L-7 -16L-9 -28L2 -19L8 -32L11 -18L20 -24L16 -11L7 -6L5 0L-1 -7L-14 -10Z",
       gold,
@@ -700,16 +743,22 @@
     lens(0, 0, 8.6, charge > 0.3 ? Y : G);
     end();
     // Armored visor and jaw.
-    part(15, -64, -wind * 0.11 + hit * 0.13);
+    part(15, -64, -wind * 0.11 + hit * 0.13 - 0.23 * stun);
     paint("M-17 -2L-15 -19L-6 -26L11 -26L19 -18L21 0L12 12L-5 11Z", V);
     paint("M-17 -10L-19 -21L-8 -28L10 -28L20 -20L23 -11L8 -8L3 -5Z", M);
     area("M-11 -22L-5 -26H9L17 -18L10 -21L-5 -19Z", W);
     area("M-16 -19L-5 -16L1 -11L14 -14L18 -12L3 -7L-15 -12Z", S);
     area("M-11 -10L4 -6L20 -11L18 -1L4 3L-8 -1Z", K);
-    area("M-6 -7L6 -4L17 -8L16 -4L7 -.5L3 -1Z", R);
+    part(0, -3.72, 0, 1, shutter);
+    c.translate(0, 3.72);
+    area("M-6 -7L6 -4L17 -8L16 -4L7 -.5L3 -1Z", hit > 0.29 ? gold : R);
+    c.translate(3.48 * scan, 0);
     ink("M3 -3H11", W, 1.85);
+    end();
+    part(0, 2.7 * hit + 1.2 * wind);
     paint("M-5 2L4 5L14 2L16 6L11 12L1 12L-5 8Z", M, K, 2.2);
     ink("M2 7V10M6 7V10M10 6V10", K, 1.91);
+    end();
     bolt(-13, -5, 4.7);
     end();
     // Layered shoulder and hydraulic ram.
@@ -777,6 +826,17 @@
     breath = sin(t * 4.7);
     throb = sin(t * 8);
     charge = wind + hit * 0.45;
+    // Biological eyes can blink while prowling. Mechanical shutters only
+    // respond to charging, firing and damage.
+    const close = max(stun, state === "dead" ? min(1, p * 5) : 0);
+    const blink =
+      state === "idle" || walk
+        ? max(0, 1 - Math.abs((t % 3.64) - 2.39) * 12)
+        : 0;
+    shutter = (1 - 0.96 * close) * (1 - 0.46 * wind + 0.11 * hit);
+    lid = (1 - 0.92 * max(blink, close)) * (1 - 0.4 * wind + 0.07 * hit);
+    scan = (1 - wind - hit) * sin(t * 3.2) + wind;
+
     c.save();
     c.lineJoin = "round";
     c.lineCap = "round";

@@ -69,6 +69,9 @@
     defeat,
     fire,
     grab,
+    alert,
+    fatigued,
+    lookY,
     blink,
     breath;
   function path(d, f, b = K, w = 1.52) {
@@ -136,6 +139,16 @@
     dot(x + r * 0.13, y - 0.05, r * 0.4, r * 0.8, K);
     dot(x - r * 0.23, y - r * 0.48, r * 0.25, r * 0.25, white);
   }
+  // Draw the iris through the lid aperture, including the downwards
+  // glance at the Omnitrix. The far eye is shorter in three-quarter view.
+  function eye(outline, x, y, r, far) {
+    path(outline, white, null);
+    c.save();
+    c.clip(paths.get(outline));
+    aim(x, y, r);
+    c.restore();
+    line(outline, K, far ? 0.42 : 0.5);
+  }
   function face() {
     // Cheek, jaw, far temple and ear are all anchored to the neck at (0,0).
     path(
@@ -152,55 +165,138 @@
       "M-4 -9L.66 -13L6.44 -12L7.71 -8L6.15 -9.42L4.92 -8.13L2.08 -10L-1.41 -6.94L-1.11 -5.45L-3.15 -6.6Z",
       peach,
     );
-    const pinched = max(blink, recoil, defeat, tuck * 0.95);
-    part(0, -6.6, 0.028 * breath, 1, 1 - 0.93 * pinched);
-    path(
-      "M-.49 -1.2Q1.14 -1.31 4.16 -.64L4 .52Q3.44 2.16 1.51 1.56Q.1 1.16 -.49 -1.2Z",
-      white,
-      K,
-      0.49,
-    );
-    path("M5.76 -.75L7.78 -1.85L7.49 .16Q7.13 1.41 5.97 .92Z", white, K, 0.45);
-    const gaze = 0.37 * (activate + grab) + (watch ? 0.58 : 0);
-    aim(2.78, 0.07 + gaze, 1.25);
-    aim(6.99, -0.35 + gaze, 0.82);
+    // A hit and a hard landing squeeze the eyes shut. During a punch
+    // the upper lids lower, but Ben keeps watching the target.
+    const effort = max(brace, punch, fire, tuck, landing, impact),
+      worry = fatigued * (1 - effort),
+      strain = max(effort, 0.56 * alert, 0.57 * run, watch ? 0.51 : 0),
+      surprise = down * (1 - strain),
+      pinched = max(
+        blink,
+        recoil,
+        defeat,
+        tuck * 0.93,
+        landing * 0.82,
+        impact * 0.76,
+      ),
+      aperture =
+        (1 - 0.94 * pinched) *
+        (1 - 0.25 * strain - 0.11 * worry + 0.17 * surprise + 0.06 * win);
+    part(0, -6.58, 0.019 * breath, 1, aperture);
+    if (aperture > 0.26) {
+      const gaze = watch ? 0.79 : 0.64 * lookY + 0.32 * (activate + grab),
+        dx = watch ? -0.42 : 0.18 * alert + 0.04 * breath;
+      eye(
+        "M-.49 -1.2Q1.39 -1.66 4.16 -.64L4 .52Q3.44 2.16 1.51 1.56Q.1 1.16 -.49 -1.2Z",
+        2.68 + dx,
+        0.08 + gaze,
+        1.27,
+        false,
+      );
+      eye(
+        "M5.76 -.75L7.78 -1.85L7.49 .16Q7.13 1.41 5.97 .92Z",
+        6.91 + 0.6 * dx,
+        -0.32 + gaze * 0.8,
+        0.85,
+        true,
+      );
+    }
     end();
-    const angry = punch + brace + fire + recoil + (watch ? 0.57 : 0);
-    part(0.06, -8.3 + angry * 0.24 - win * 0.25, -0.04 - 0.08 * win);
+    if (aperture <= 0.26) {
+      line(
+        "M.34 -7.2L3.59 -6.35L1.44 -5.85M7.66 -7.49L6 -6.64L7.15 -6.09",
+        K,
+        0.77,
+      );
+    }
+    const brow =
+      0.46 * strain +
+      0.44 * pinched -
+      0.53 * surprise -
+      0.32 * win -
+      0.2 * worry;
+    part(
+      2.08,
+      -8.12 + brow,
+      0.08 * strain - 0.22 * worry - 0.12 * surprise - 0.14 * win,
+    );
     area(
-      "M-1.36 -1.78Q.35 -1.8 4.59 .84L4.21 1.7L.24 -.11L-1.13 -.66Z M5.25 .91L7.67 -1.4L7.73 -.06L5.53 1.52Z",
+      "M-3.38 -1.12Q-1.48 -1.23 2.57 .7L2.17 1.62L-1.93 -.02L-3.27 -.17Z",
       K,
     );
+    end();
+    part(
+      6.5,
+      -8.06 + brow,
+      -0.1 * strain + 0.17 * worry + 0.11 * surprise + 0.09 * win,
+    );
+    area("M-1.36 .47L1.17 -1.48L1.19 -.17L-1.01 1.32Z", K);
     end();
     line("M4.91 -6.06L5.62 -5L4.94 -4.56", burn, 0.41);
     area(
       "M-.48 -4.98L2.19 -4.35L.52 -4.27Z M5.26 -5.41L5.77 -6.01L6.12 -5.09Z",
       light,
     );
-    if (defeat + recoil > 0.22) {
+    if (
+      defeat + recoil > 0.22 ||
+      tuck > 0.11 ||
+      landing > 0.38 ||
+      brace > 0.19 ||
+      impact > 0.12
+    ) {
       path(
-        "M1.75 -2.88L3.42 -3.77L5.96 -3.31L6 -2.01L3.49 -2.54Z",
+        "M.89 -2.54L2.8 -3.78L5.3 -3.65L6.37 -2.18L3.19 -2.43Z",
         white,
         K,
-        0.45,
+        0.51,
       );
-    } else if (
-      punch + brace + fire + activate + grab + tuck > 0.16 ||
-      air ||
-      watch
-    ) {
-      line("M2.7 -2.78L4.42 -3.18L6.08 -2.97", K, 0.56);
-    } else {
-      part(3.8, -3.15, 0, 1 + win * 0.08, 1 + win * 0.4);
+      line("M1.47 -2.94L2.65 -3.01M4.5 -3.08L5.74 -2.85", burn, 0.25);
+    } else if (punch + fire > 0.18 || win > 0.22) {
+      const cheering = win > 0.22;
+      part(3.7, -3.1, 0, 1, 0.5 + 0.58 * max(punch, fire, win));
       path(
-        "M-2.63 -.83Q-.51 .07 2.57 -.61L1.82 .62Q-.15 1.58 -2.63 -.83Z",
-        win > 0.3 ? umber : white,
+        cheering
+          ? "M-2.92 -1.02Q-.35 -.34 2.72 -.94Q1.49 3.56 -2.92 -1.02Z"
+          : "M-2.56 -.18L-1 -1.03L2.58 -.57L2.92 .69L1.72 1.7L-1.24 1.33Z",
+        umber,
         K,
-        0.47,
+        0.54,
       );
-      if (win > 0.3) area("M-1.86 -.43L1.93 -.35L1.75 -.03L-.43 .15Z", white);
+      area(
+        cheering
+          ? "M-1.94 -.54Q.16 -.11 2.05 -.49L1.59 .08L-.86 .13Z"
+          : "M-2.01 -.11L-.91 -.72L2.28 -.33L2.28 .2L-.44 -.08Z",
+        white,
+      );
+      area(
+        cheering
+          ? "M-.4 .58L.74 .41L1.43 .58Q.41 1.19 -.4 .58Z"
+          : "M-.93 1.01Q.38 .13 1.99 1.14L1.6 1.44Z",
+        "#f68472",
+      );
       end();
-      line("M.94 -3.64L1.4 -4.35", burn, 0.34);
+    } else if (worry > 0.35 || surprise > 0.55) {
+      part(
+        4.22,
+        -2.82,
+        0.08,
+        1,
+        0.48 + 0.48 * max(surprise, worry) * (0.69 + 0.26 * breath),
+      );
+      path("M-1.77 .47Q-.8 -1.89 1.81 -.51L1.56 .88Z", umber, K, 0.53);
+      end();
+    } else if (watch || grab + activate > 0.12) {
+      line("M1.74 -2.81L4.2 -3.15L5.95 -2.78", K, 0.66);
+    } else if (alert || run > 0.12 || air) {
+      line("M1.48 -2.97Q2.9 -2.37 5.95 -3.02M1.21 -2.58L1.79 -3.43", K, 0.59);
+    } else {
+      path(
+        "M.84 -4.11Q2.78 -3.01 6.21 -3.86L5.59 -2.55Q3.26 -.95 .84 -4.11Z",
+        white,
+        K,
+        0.49,
+      );
+      line("M.81 -3.61L1.4 -4.35", burn, 0.34);
     }
     // Crown tufts overlap the bangs, trailing the head slightly while running.
     part(-2, -12, -0.066 * run - 0.04 * up + 0.021 * breath);
@@ -954,6 +1050,7 @@
         0.14 * win -
         0.21 * recoil +
         0.09 * punch +
+        (watch ? 0 : 0.13 * lookY + 0.065 * fatigued) +
         (watch ? 0.36 - 0.31 * raised + 0.06 * impact : 0),
     );
     face();
@@ -1064,7 +1161,12 @@
     fire = state === "shoot" ? sin(PI * ease(0.23, 0.66, p)) : 0;
     grab = state === "pickup" ? sin(PI * ease(0, 1, p)) : 0;
     win = state === "win" ? ease(0, 0.24, p) : 0;
-    blink = max(0, 1 - abs((t % 3.64) - 2.17) * 13);
+    alert = +(motion?.alert ?? false);
+    fatigued = 1 - ease(6, 36, motion?.hp ?? 100);
+    lookY = alert
+      ? min(1, max(-1, motion?.lookY || 0))
+      : 0.66 * (down - up) - 0.46 * win;
+    blink = (1 - max(punch, brace)) * max(0, 1 - abs((t % 3.64) - 2.17) * 13);
     breath = sin(t * 4.4);
     c.save();
     c.lineCap = "round";

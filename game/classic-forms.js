@@ -66,6 +66,7 @@
       buffer: 0,
       stomps: 0,
     };
+    FamilyTeam.start(hero, G.level - 1);
     G.infiniteTransformation = true;
   }
   function burst(x, y, color, n = 8, speed = 105) {
@@ -99,6 +100,24 @@
     if (owner !== G.player) attach(G.player);
     if (index === hero.form) return;
     const id = forms[index].id;
+    const pos = WorldPhysics.fit(
+      hero.x,
+      hero.y,
+      WorldPhysics.campaign(G),
+      {
+        ...WorldPhysics.body(id),
+        left: G.player.x_limit_lf,
+        right: G.player.x_limit_rg,
+        top: 64,
+      },
+      13,
+    );
+    if (!pos) {
+      burst(hero.x, hero.y - 24, "#ff9c64");
+      return;
+    }
+    Object.assign(hero, pos);
+    Object.assign(G.player.action, pos);
     // The eight additional forms share the ranged legacy collision rig.
     const rig = id > 5 ? G.PLAYER_HEATBLAST : id;
     if (rig !== G.activePlayer) {
@@ -205,6 +224,8 @@
     burst(e.x, e.y - e.h * 0.49, color, e.isBoss ? 15 : 10);
   }
   function shoot(x, y, vx, vy, r, color, damage, enemy, type, life) {
+    if (!WorldPhysics.clearPath(WorldPhysics.campaign(G), hero.x, y, x, y))
+      return;
     shots.push({
       x,
       y,
@@ -218,7 +239,7 @@
       target: hero.lock,
     });
   }
-  function projectiles(foes) {
+  function projectiles(foes, surfaces) {
     for (const s of shots) {
       s.life -= dt;
       // Mild tracking corrects a moving bat's elevation. Outer crystal shards
@@ -241,6 +262,19 @@
           s.vy += ((speed * dy) / dist - s.vy) * u;
         }
       }
+      if (
+        !WorldPhysics.clearPath(
+          surfaces,
+          s.x,
+          s.y,
+          s.x + s.vx * dt,
+          s.y + s.vy * dt,
+        )
+      ) {
+        burst(s.x, s.y, s.color, 3, 40);
+        s.life = 0;
+        continue;
+      }
       s.x += s.vx * dt;
       s.y += s.vy * dt;
       for (const e of foes) {
@@ -258,31 +292,16 @@
     }
     shots = shots.filter((s) => s.life > 0);
   }
-  function platforms() {
-    const list = [];
-    for (const cell of G.world.screenClips) {
-      if (!cell.mGpx) continue;
-      for (const b of cell.hitTerrains || []) {
-        if (!b?.parent) continue;
-        const moving = cell._platforms.find((p) => p.mGpx === b);
-        if (
-          moving instanceof P.clsPlatformFall &&
-          moving.state !== P.clsPlatformFall.ST_START
-        )
-          continue;
-        const x = cell.mGpx.x + b.x,
-          y = cell.mGpx.y + b.y;
-        list.push({
-          x,
-          y,
-          r: x + b.width,
-          h: b.height,
-          p: moving,
-          thin: b.name === "NoHit" || b.height <= 30,
-        });
-      }
-    }
-    return list;
+  function bounds(m) {
+    const size = WorldPhysics.body(forms[m.form].id);
+    return {
+      ...size,
+      left: G.player.x_limit_lf,
+      right: G.player.x_limit_rg,
+      top: Math.max(64, size.height),
+      step: 4,
+      stick: 4,
+    };
   }
   // Carry the rider once, on exactly the same simulation tick as the lift.
   for (const [name, k] of [
@@ -295,42 +314,40 @@
         this.speed *= -1;
       mask[k] += this.speed;
       this.mGpx[k] += this.speed;
-      if (standing === this && owner === G.player && hero?.ground)
-        hero[k] = G.player.action[k] += this.speed;
+      if (standing === this && owner === G.player && hero?.ground) {
+        const { x, y } = hero;
+        hero[k] += this.speed;
+        const result = WorldPhysics.resolve(
+          hero,
+          x,
+          y,
+          WorldPhysics.campaign(G),
+          bounds(hero),
+        );
+        if (result.ceiling && k === "y") {
+          // A rising lift reverses before it can push its rider into rock.
+          mask[k] -= this.speed;
+          this.mGpx[k] -= this.speed;
+          this.speed *= -1;
+          hero.y = y;
+          hero.ground = true;
+        } else standing = result.floor?.p || null;
+        G.player.action.x = hero.x;
+        G.player.action.y = hero.y;
+      }
     };
   }
-  function contacts(m, fromX, fromY, foes) {
-    standing = null;
-    const surfaces = platforms();
-    if (m.y < 64) {
-      m.vy = Math.max(0, m.vy);
-      m.y = 64;
+  function contacts(m, fromX, fromY, foes, surfaces) {
+    const wasGround = m.ground,
+      speed = m.vy;
+    const result = WorldPhysics.resolve(m, fromX, fromY, surfaces, bounds(m));
+    standing = result.floor?.p || null;
+    const at = result.floor?.y ?? Infinity;
+    if (result.wall && m.dash) {
+      m.dash = 0;
+      burst(m.x, m.y - 18, "#ffd47b", 5);
     }
-    // The original high cliffs are solid. Thin ledges are one-way, like
-    // Operation Mutant, so a jump from below never sticks in an elevator.
-    for (const s of surfaces) {
-      if (s.thin || m.y <= s.y + 5 || m.y >= s.y + s.h - 1 || fromY < s.y + 3)
-        continue;
-      if (fromX <= s.x - 7 && m.x > s.x - 7) m.x = s.x - 7;
-      if (fromX >= s.r + 7 && m.x < s.r + 7) m.x = s.r + 7;
-    }
-    const wasGround = m.ground;
-    m.ground = false;
-    if (m.vy < 0) return;
-    let at = Infinity;
-    for (const s of surfaces) {
-      if (
-        m.x < s.x - 7 ||
-        m.x > s.r + 7 ||
-        fromY > s.y + (m.vy < 80 ? 10 : wasGround ? 4 : 1.5) ||
-        m.y < s.y - (wasGround ? 3 : 0) ||
-        s.y >= at
-      )
-        continue;
-      standing = s.p;
-      at = s.y;
-    }
-    if (m.vy > 50 && !wasGround) {
+    if (speed > 50 && !wasGround) {
       for (const e of foes) {
         if (
           e.isBoss ||
@@ -347,6 +364,7 @@
         )
           continue;
         m.y = head;
+        m.ground = false;
         m.vy = input.pressed("ArrowUp", "KeyK") ? -475 : -382;
         m.grace = m.jump = 0;
         m.inv = Math.max(0.21, m.inv);
@@ -358,12 +376,7 @@
         return;
       }
     }
-    if (at !== Infinity) {
-      if (m.vy > 385) burst(m.x, at, "#ffe192", 5, 50);
-      m.y = at;
-      m.vy = 0;
-      m.ground = true;
-    }
+    if (result.floor && speed > 385) burst(m.x, at, "#ffe192", 5, 50);
   }
   function step(p) {
     const a = p.action,
@@ -376,7 +389,16 @@
     const oldX = m.x,
       oldY = m.y;
     clock += dt;
-    const foes = collect();
+    const surfaces = WorldPhysics.campaign(G);
+    const foes = collect().filter((e) =>
+      WorldPhysics.clearPath(
+        surfaces,
+        m.x,
+        m.y - WorldPhysics.body(forms[m.form].id).height * 0.55,
+        e.x,
+        e.y - e.h * 0.46,
+      ),
+    );
     const arena = [2, 5].includes(G.level);
     Omni.move(m, dt, {
       foes,
@@ -392,13 +414,20 @@
       autoFire: Remaster.autoFire,
       left: p.x_limit_lf,
       right: p.x_limit_rg,
-      vertical: arena ? 1.13 : 1.42,
+      vertical: arena ? 1.13 : 1.46,
     });
     input.consume();
-    contacts(m, oldX, oldY, foes);
+    contacts(m, oldX, oldY, foes, surfaces);
+    FamilyTeam.step(
+      m,
+      dt,
+      m.team.back ? 1 - m.x / G.world.width : m.x / G.world.width,
+      !!G.pieceModulator,
+      burst,
+    );
     Omni.animate(m, forms[m.form], oldX, dt);
     Wrist.step(m, dt, "story");
-    projectiles(foes);
+    projectiles(foes, surfaces);
     if (m.hp > G.playerEnergyLife)
       G.game.updateEnergyLife(m.hp - G.playerEnergyLife);
     a.x = m.x;
@@ -458,6 +487,9 @@
       G.levelChanging
     )
       return;
+    hero.hp = G.playerEnergyLife;
+    if ((n ?? -10) > -60 && (hero.team.kit > 0 || FamilyTeam.intercept(hero)))
+      return;
     hero.inv = 1.03;
     hero.flash = 0.25;
     hero.vy = -194;
@@ -495,7 +527,32 @@
     avatar.visible = false;
     c.save();
     c.translate(G.world._x, G.world._y);
+    // The original bitmap background predates the return-route perch.
+    if (
+      !hd &&
+      (G.level === 4 || G.level === 6) &&
+      -G.world._x < 6330 &&
+      -G.world._x > 5600
+    ) {
+      c.fillStyle = "#102632";
+      c.fillRect(6205, 900, 120, 20);
+      c.fillStyle = "#6aa6a7";
+      c.fillRect(6206, 901, 118, 3);
+      for (let i = 0; i < 6; i++) {
+        c.fillStyle = "#405574";
+        c.fillRect(6207 + i * 20, 905, 17, 11);
+        c.fillStyle = "#7192a4";
+        c.fillRect(6207 + i * 20, 905, 17, 2);
+      }
+    }
+    FamilyTeam.field(c, hero, -G.world._x);
     Frontier.paintCampaign(c, hero, shots, clock, true);
+    FamilyTeam.effects(
+      c,
+      hero,
+      -G.world._x,
+      WorldPhysics.body(forms[hero.form].id),
+    );
     for (const d of dust) {
       c.globalAlpha = 1 - d.age / d.max;
       c.fillStyle = d.color;
@@ -504,6 +561,12 @@
       c.fill();
     }
     c.restore();
+    if (
+      !G.activePanelChange &&
+      !G.pause &&
+      document.getElementById("banner").hidden
+    )
+      FamilyTeam.radio(c, hero, hero.x + G.world._x, hero.y + G.world._y);
   }
   window.ClassicForms = {
     choose,

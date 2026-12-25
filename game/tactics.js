@@ -6,6 +6,7 @@ window.Tactics = (function (P) {
     H = P.clsActionBoss_01,
     B = P.clsActionBoss_02;
   const minds = new WeakMap();
+  const spriteMinds = new WeakMap();
   const clamp = (v, low, high) => Math.max(low, Math.min(v, high));
   const phase = (actor) =>
     actor.health > (actor.initHealth * 2) / 3
@@ -78,6 +79,46 @@ window.Tactics = (function (P) {
     if (plan.boss)
       for (let i = first; i < shots.length; i++) shots[i].duelShot = true;
   }
+
+  // Native projectile pivots trail the collider by up to 48 pixels. Trace
+  // from the muzzle to the leading edge, including the very first frame, so
+  // short-range and high-speed shots cannot reach a target behind a wall.
+  function shotReach(x, y, dx, dy, distance) {
+    return (
+      distance *
+      WorldPhysics.cast(
+        WorldPhysics.campaign(G),
+        x,
+        y,
+        x + dx * distance,
+        y + dy * distance,
+      )
+    );
+  }
+  const bulletUpdate = P.clsBulletEnemy.prototype.update;
+  P.clsBulletEnemy.prototype.update = function () {
+    if (this.state === G.ST_KILL) return;
+    if (this.mType === G.SHOOT_NORMAL) {
+      if (this.wallDistance == null) {
+        const theta = -this.mAngleDir * radians;
+        const dx = Math.cos(theta),
+          dy = Math.sin(theta);
+        const tip = -this.collision.y * this.mScale;
+        const range =
+          this.mLimit / Math.max(Math.abs(dx), Math.abs(dy)) +
+          tip +
+          this.mSpeed;
+        this.wallDistance = shotReach(this.mX, this.mY, dx, dy, range) - tip;
+      }
+      if (
+        Math.hypot(this.mGpx.x - this.mX, this.mGpx.y - this.mY) +
+          this.mSpeed >=
+        this.wallDistance
+      )
+        return this.free();
+    }
+    return bulletUpdate.call(this);
+  };
 
   // Keep the original mutation, actor collisions and scripted defeats. Only
   // the active duel is timed here, using the game's pause-aware clock.
@@ -235,19 +276,41 @@ window.Tactics = (function (P) {
         : 174 * smooth(Math.min(u, 1 - u) / 0.23))
     );
   }
+  // Arena decks intentionally allow bosses to fly through. Keep their
+  // animated silhouettes inside the room and the hamster's feet on the floor.
+  function moveBoss(g, m, x, y) {
+    const bat = m.species === "bat";
+    const feet = bat ? 69 : 76,
+      body = { x, y: y + feet, vx: x - g.getX(), vy: y - g.getY() };
+    WorldPhysics.resolve(
+      body,
+      g.getX(),
+      g.getY() + feet,
+      WorldPhysics.campaign(G),
+      {
+        half: 82,
+        height: bat ? 119 : 111,
+        left: 82,
+        right: 518,
+        top: 0,
+        oneWay: false,
+      },
+    );
+    g.setPosition(body.x, body.y - feet);
+  }
   function strike(a, m, u) {
     const g = a.mGpx;
     const x = m.x + (m.endX - m.x) * u;
     switch (m.attack) {
       case "charge":
-        g.setPosition(x, m.y);
+        moveBoss(g, m, x, m.y);
         break;
       case "swoop":
       case "rush":
-        g.setPosition(x, altitude(m, u));
+        moveBoss(g, m, x, altitude(m, u));
         break;
       case "dive":
-        g.setPosition(m.target, m.y + 185 * Math.sin(Math.PI * u));
+        moveBoss(g, m, m.target, m.y + 185 * Math.sin(Math.PI * u));
         break;
       case "pack":
         if (m.shots < m.tier && G.TIMER - m.since >= m.shots * 335) {
@@ -255,7 +318,7 @@ window.Tactics = (function (P) {
           // The legacy spawn point used the animated boss' bounds, which
           // put the runners below the floor in some poses. Anchor their feet.
           const rat = a.mHamsterSet.getObject(a.mHamsterSet.getCount() - 1);
-          rat.mGpx.setPosition(m.x - m.dir * 24, 270);
+          rat.mGpx.setPosition(m.x - m.dir * 24, m.y + 76 - 80.85);
           rat.mGpx.setVelocity(m.dir * (28 + 2 * m.tier), 0);
           m.shots++;
         }
@@ -279,7 +342,7 @@ window.Tactics = (function (P) {
           m.target = clamp(predict(m.x, m.y, 6, true).x, 82, 518);
           m.locked = G.TIMER >= m.lockAt;
         }
-        g.setPosition(m.x + (m.target - m.x) * smooth(u / 0.79), m.y);
+        moveBoss(g, m, m.x + (m.target - m.x) * smooth(u / 0.79), m.y);
       }
       if (u < 1) return;
       commit(a, m);
@@ -312,7 +375,9 @@ window.Tactics = (function (P) {
           m.species = species;
           this.mState = DUEL;
           this.mGpx.setVelocity(0, 0);
-          this.mGpx.setPosition(503, species === "bat" ? 100 : 277);
+          const spawnY = species === "bat" ? 100 : 277;
+          this.mGpx.setPosition(503, spawnY);
+          moveBoss(this.mGpx, m, 503, spawnY);
           prepare(this, m);
         } else if (this.mState === DUEL && active()) duel(this, brain(this));
       }
@@ -321,6 +386,7 @@ window.Tactics = (function (P) {
       update.call(this);
     };
     Action.prototype.onHit = function (damage) {
+      brain(this).hurtAt = G.TIMER;
       if (this.mActor.health <= 0) {
         const g = this.mGpx;
         this.mActor.disableCollision(true);
@@ -335,7 +401,9 @@ window.Tactics = (function (P) {
         // with enough vertical room for the bat's scripted final fall.
         g.setPosition(
           clamp(g.getX(), 82, 518),
-          species === "bat" ? clamp(g.getY(), 85, 235) : 277,
+          species === "bat"
+            ? clamp(g.getY(), 85, 235)
+            : Math.min(g.getY(), 275.5),
         );
       }
       hit.call(this, damage);
@@ -404,6 +472,130 @@ window.Tactics = (function (P) {
     return false;
   }
 
+  // Sprite pivots differ between native classes. Bodies are in map coordinates,
+  // with their origins at the feet, never relative to the scrolling camera.
+  const bodies = {
+    hamsters02: { half: 43, height: 53, feet: 0, walks: true },
+    worm02: { half: 36, height: 46, feet: 26, walks: true },
+    bat01: { half: 48, height: 98, feet: 20 },
+    bat02: { half: 48, height: 98, feet: 20 },
+    bird03: { half: 48, height: 109, feet: 27 },
+    fish04: { half: 31, height: 78, feet: 39 },
+    fish05: { half: 39, height: 78, feet: 39 },
+  };
+
+  // A patrol must stay on the connected stretch of floor under its spawn.
+  // Original patrol endpoints can be inside a wall or beyond a cliff. Limit
+  // the windup itself so the rush marker agrees with the distance travelled.
+  function patrolBounds(e, b, x, y, rects) {
+    let floor = null;
+    for (const r of rects) {
+      if (r.thin || r.x > x || r.r < x || Math.abs(r.y - y) > 24) continue;
+      if (!floor || Math.abs(r.y - y) < Math.abs(floor.y - y)) floor = r;
+    }
+    if (!floor) return;
+    const ox = e.mParent.x;
+    y = floor.y;
+    let lo = floor.x,
+      hi = floor.r,
+      changed;
+    do {
+      changed = false;
+      for (const r of rects) {
+        if (r.thin || Math.abs(r.y - y) > 1 || r.r < lo - 2 || r.x > hi + 2)
+          continue;
+        if (r.x < lo || r.r > hi) {
+          lo = Math.min(lo, r.x);
+          hi = Math.max(hi, r.r);
+          changed = true;
+        }
+      }
+    } while (changed);
+    for (const r of rects) {
+      if (r.thin || r.y >= y || r.y + r.h <= y - b.height) continue;
+      if (r.r <= x) lo = Math.max(lo, r.r);
+      if (r.x >= x) hi = Math.min(hi, r.x);
+    }
+    const margin = Math.min(b.half, (hi - lo) / 2);
+    e.limit_min = Math.max(e.limit_min, lo + margin - ox);
+    e.limit_max = Math.min(e.limit_max, hi - margin - ox);
+    e.mGpx.y = y - b.feet - e.mParent.y;
+    e.mGpx.x = clamp(e.mGpx.x, e.limit_min, e.limit_max);
+  }
+
+  function place(e, m) {
+    if (m.body) return;
+    const b = (m.body = bodies[e.mClip.slice(9)]);
+    const x = e.mParent.x + e.mGpx.x,
+      y = e.mParent.y + e.mGpx.y + b.feet;
+    spriteMinds.set(e.mGpx, m);
+    m.blinkOffset = ((x * 17 + y * 11) % 297) / 100;
+    if (b.walks) patrolBounds(e, b, x, y, WorldPhysics.campaign(G));
+    m.x = e.mParent.x + e.mGpx.x;
+    m.y = e.mParent.y + e.mGpx.y + b.feet;
+    constrain(e, m);
+  }
+
+  function constrain(e, m) {
+    const b = m.body,
+      g = e.mGpx,
+      ox = e.mParent.x,
+      oy = e.mParent.y;
+    const oldX = m.x,
+      oldY = m.y;
+    m.x = g.x + ox;
+    m.y = g.y + oy + b.feet;
+    // Flight curves use absolute positions. After contact, approach the
+    // curve gradually so an old blocked target cannot pull us through a corner.
+    if (e instanceof P.clsEnemyAerial) {
+      m.x = clamp(m.x, oldX - 10, oldX + 10);
+      m.y = clamp(m.y, oldY - 12, oldY + 12);
+    }
+    m.vx = m.x - oldX;
+    m.vy = m.y - oldY;
+    const hit = WorldPhysics.resolve(m, oldX, oldY, WorldPhysics.campaign(G), {
+      half: b.half,
+      height: b.height,
+      oneWay: false,
+      left: Math.max(b.half, (e.limit_min ?? -Infinity) + ox),
+      right: Math.min(G.world.width - b.half, (e.limit_max ?? Infinity) + ox),
+      top: b.height,
+    });
+    g.x = m.x - ox;
+    g.y = m.y - oy - b.feet;
+    const side =
+      hit.wall || (g.x <= e.limit_min ? -1 : g.x >= e.limit_max ? 1 : 0);
+    if (e instanceof P.clsEnemyPirana) {
+      if (hit.ceiling) e.mSpeedY = Math.max(0, e.mSpeedY);
+      if (hit.floor) e.mlimit_max = Math.min(e.mlimit_max, g.y);
+    } else if (e instanceof P.clsEnemyHorWait) {
+      const W = P.clsEnemyHorWait;
+      if (side * e.speed > 0) {
+        e.state = e.speed > 0 ? W.ST_WAIT_RIGTH : W.ST_WAIT_LEFT;
+        e.direction(e.speed > 0 ? G.DIR_LEFT : G.DIR_RIGHT);
+        e.speed = 0;
+      }
+    } else if (
+      e instanceof P.clsEnemyHorizontal ||
+      e instanceof P.clsEnemyAquatic
+    ) {
+      if (side * e.speed > 0) {
+        m.dest = null;
+        e.speed = -side * (m.speed || Math.abs(e.speed));
+        e.direction(side > 0 ? G.DIR_LEFT : G.DIR_RIGHT);
+      }
+    }
+  }
+
+  // Native walkers, fliers and piranhas all advance immediately before the
+  // shared damage check. Correct their motion before that check sees them.
+  const touch = P.clsEnemy.prototype.update;
+  P.clsEnemy.prototype.update = function () {
+    const m = minds.get(this);
+    if (m?.body && !(this instanceof P.clsEnemyAquatic)) constrain(this, m);
+    return touch.call(this);
+  };
+
   // Keep the native elliptical patrol and its animations. Only the rest
   // at each perch is tactical: take a shot or move when too close.
   const A = P.clsEnemyAerial,
@@ -411,6 +603,7 @@ window.Tactics = (function (P) {
   A.prototype.update = function () {
     if (G.pause) return;
     const m = brain(this);
+    place(this, m);
     if (!able(this)) {
       m.cue = null;
       return;
@@ -448,6 +641,7 @@ window.Tactics = (function (P) {
   P.clsEnemyHorizontal.prototype.update = function () {
     if (G.pause) return;
     const m = brain(this);
+    place(this, m);
     if (!m.speed) m.speed = Math.abs(this.speed);
     if (!able(this) || !m.speed) {
       m.cue = null;
@@ -497,11 +691,6 @@ window.Tactics = (function (P) {
       }
     }
     run.call(this);
-    this.mGpx.x = clamp(this.mGpx.x, this.limit_min, this.limit_max);
-    if (this.mGpx.x === this.limit_min || this.mGpx.x === this.limit_max) {
-      this.speed = this.mGpx.x === this.limit_min ? m.speed : -m.speed;
-      this.direction(this.speed > 0 ? G.DIR_RIGHT : G.DIR_LEFT);
-    }
   };
 
   // The original acid attack waits for a sprite callback and only fires
@@ -511,6 +700,7 @@ window.Tactics = (function (P) {
   worm.update = function () {
     if (G.pause) return;
     const m = brain(this);
+    place(this, m);
     this.mShooting = false;
     this.initTimeShoot = 1;
     if (!able(this)) {
@@ -546,6 +736,15 @@ window.Tactics = (function (P) {
     return patrol.call(this);
   };
   const fish = P.clsEnemyAquatic.prototype;
+  const swim = fish.update;
+  fish.update = function () {
+    if (G.pause || this.state === G.ST_KILL) return;
+    const m = brain(this);
+    place(this, m);
+    // Swimmers are the only actors to move *after* the native damage check.
+    swim.call(this);
+    constrain(this, m);
+  };
   const leap = fish.jump;
   fish.jump = function () {
     const { x, y } = pos(this),
@@ -572,13 +771,16 @@ window.Tactics = (function (P) {
   const pirana = P.clsEnemyPirana.prototype,
     snap = pirana.attack;
   pirana.attack = function () {
+    place(this, brain(this));
     if (
       !this.mTimeAlert &&
       G.TIMER - this.mTime >= P.clsEnemyPirana.TIME_JUMP * 1000
     ) {
       warn(brain(this), 1000, "rise");
     }
-    return snap.call(this);
+    snap.call(this);
+    // This legacy attack wrote degrees to Pixi's radians property.
+    if (this.mJump) this.mGpx.angle = this.mSpeedY < 0 ? 90 : -90;
   };
   const canvas = document.getElementById("fx"),
     ctx = canvas.getContext("2d");
@@ -666,7 +868,14 @@ window.Tactics = (function (P) {
         plan.range / Math.max(Math.abs(dx), Math.abs(dy)),
         plan.boss && dy > 0 ? (P.clsBulletEnemy.LIMIT_Y - y) / dy : Infinity,
       );
-      path(x, y, rad, reach + tip, u, false);
+      const length = shotReach(
+        x - G.world._x,
+        y - G.world._y,
+        dx,
+        dy,
+        reach + tip,
+      );
+      path(x, y, rad, length, u, false);
     }
     ctx.restore();
     badge(x, y - 31, u);
@@ -799,5 +1008,39 @@ window.Tactics = (function (P) {
   function recovering(boss) {
     return !!boss && minds.get(boss.action)?.stage === "open";
   }
-  return { tick, recovering };
+  // Publish only what the renderer needs. Keep the look direction tied to
+  // the committed shot once the player has dodged out of its firing line.
+  function expression(sprite) {
+    const m = spriteMinds.get(sprite);
+    if (!m || !G.player) return null;
+    const cue = m.cue,
+      dir = Math.sign(sprite.scale.x);
+    const dx = G.player._x - G.world._x - m.x;
+    const dy = G.player._y - 25 - G.world._y - (m.y - m.body.height / 2);
+    const angle = cue?.locked ? -cue.angle * radians : Math.atan2(dy, dx);
+    return {
+      x: dir * Math.cos(angle),
+      y: Math.sin(angle),
+      offset: m.blinkOffset,
+      focus: cue
+        ? clamp(((G.TIMER - cue.start) / (cue.end - cue.start)) * 1.8, 0, 1)
+        : m.dest != null
+          ? 1
+          : 0,
+    };
+  }
+  function bossExpression() {
+    const m = minds.get(G.boss?.action);
+    if (!m || !m.stage) return null;
+    return {
+      focus:
+        m.stage === "attack"
+          ? 1
+          : m.stage === "warn"
+            ? smooth((G.TIMER - m.since) / m.duration)
+            : 0,
+      hurt: m.hurtAt == null ? 0 : Math.max(0, 1 - (G.TIMER - m.hurtAt) / 250),
+    };
+  }
+  return { tick, recovering, expression, bossExpression };
 })(TProject);

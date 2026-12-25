@@ -202,14 +202,41 @@ window.paintSetA = (() => {
       0.8,
     );
     f("M-9 -30L-6 -23L-4 -24ZM9 -22L11 -27L10 -22Z", mint);
-    at(3, -29, -m.lean * 0.75 + 0.05 * m.breath);
+    at(
+      3,
+      -29,
+      -m.lean * 0.75 +
+        0.05 * m.breath +
+        0.18 * m.gaze +
+        0.12 * m.landing -
+        0.35 * m.hurt,
+    );
     p("M-7 2L-5 -6L-9 -13L8 -11L8 -6L10 -3L8 2L2 5Z", jade);
     f("M-8 -12L7 -11L3 -8L-4 -7L-5 0L-6 1L-4 -6Z", mint);
     f("M-6 2L-3 -7L1 -4L-1 0L3 4ZM8 -6L9 0L4 3L6 -3Z", sea);
     p("M-3 -7L7.8 -8L8.5 -5L3 -3L0 -3Z", ink, ink, 0.53);
-    f("M-.4 -6L4 -5.2L3 -4L1 -4ZM6 -5.5L7.8 -7L7.6 -5.1L6.3 -4.5Z", gold);
+    // The crystal visor closes around the central seam.
+    const aperture =
+      (m.focus ? 0.63 : m.weak ? 0.68 : 1.14) * (1 - 0.9 * m.squint);
+    at(0, -5.15 + 0.28 * m.gaze, 0, 1, aperture);
+    c.translate(0, 5.15);
+    f(
+      "M-.4 -6L4 -5.2L3 -4L1 -4ZM6 -5.5L7.8 -7L7.6 -5.1L6.3 -4.5Z",
+      m.shot > 0.3 ? spark : gold,
+    );
+    pop();
     p("M0 -2L6 -3L9 -2L8 1L4 3L.3 1Z", mint, sea, 0.73);
-    l("M1 .2L2 -1L7 -1L8 -.5", ink, 1);
+    if (m.hurt > 0.3 || m.shot > 0.25) {
+      p(
+        "M.7 .65L2.1 -1.2L7 -1.65L8 -.4L6.8 1.2L2.5 1.5Z",
+        m.hit ? white : ink,
+        ink,
+        0.74,
+      );
+      if (!m.hit) f("M1.9 -.1L2.45 -.97L6.6 -1.33L7.3 -.6Z", white);
+    } else if (m.focus || m.weak || m.landing > 0.3)
+      l("M1 .2L2 -1L7 -1L8 -.5", ink, 1);
+    else l("M.9 -1L2 .45L7 0L8 -.8", ink, 0.91);
     l("M-5 -11.4L4 -10.7", spark, 0.93);
     pop();
     badge(3, -22, 3.55, -0.03);
@@ -311,18 +338,55 @@ window.paintSetA = (() => {
     );
     l("M-14 -24Q-6 -17 1 -19M6 -19Q15 -18 17 -24M-10 -13L-6 -12", navy, 0.8);
     p("M-7 -34L-4 -39L9 -38L13 -33L10 -31L2 -31Z", ruby);
-    at(4, -39, -m.lean * 0.78 + 0.035 * m.breath);
+    at(
+      4,
+      -39,
+      -m.lean * 0.78 +
+        0.035 * m.breath +
+        0.19 * m.gaze -
+        0.39 * m.hurt +
+        0.13 * m.landing,
+    );
     p("M-7 -3Q-7 -8 -1 -9L5 -8L8 -5L8 3L6 7L-3 6L-6 2Z", red, ink, 1.4);
     f("M-6 -4L-3 -6L-4 -1L-1 2L-1 6L-5 4Z", ruby);
     f("M-5 -7L1 -8L6 -7L7 -5L3 -6L-1 -5Z", scarlet);
     f("M0 -9L3 -8L4 -3L3 1L1 1L1 -6ZM1 4L4 4L4 7L1 7Z", ink);
     for (const x of [-1, 1]) {
-      at(2.7, -3.9, 0, x * (x < 0 ? 1 : 0.82), 1);
-      p("M.8 1L5 -1L4.2 1.4L2 1.9Z", gold, ink, 0.82);
-      p("M1.3 3L4 2.2L3.8 3.6L2 4Z", gold, ink, 0.63);
+      const lid =
+        (1 - 0.9 * m.squint) *
+        (m.shot > 0.12 ? 1.1 : m.focus || m.weak ? 0.7 : 1);
+      at(2.7, -3.9 + 0.24 * m.gaze, 0, x * (x < 0 ? 1 : 0.82), 1);
+      // Both rows shut in place. Their distance stays fixed through each blink.
+      if (lid < 0.27) {
+        l("M.82 1.1L4.91 .07M1.29 3.08L4.05 2.64", ink, 0.82);
+        pop();
+        continue;
+      }
+      for (const row of [0, 1]) {
+        at(0, row ? 3.1 : 0.9, m.focus || m.shot > 0.12 ? -0.13 : 0.05, 1, lid);
+        if (row) p("M1 .03L4.26 -1.04L3.96 .6L1.94 1.01Z", gold, ink, 0.8);
+        else p("M.85 .17L5.15 -1.93L4.46 .64L1.95 1.34Z", gold, ink, 0.86);
+        pop();
+      }
       pop();
     }
-    p("M-1 2L6 1.5L7 3L-.5 3.7Z", white, ink, 0.9);
+    if (m.shot > 0.15 || (m.weak && !m.hit)) {
+      at(0, 1, 0, 1, m.weak && !m.attack ? 0.48 : 0.56 + 0.56 * m.shot);
+      p(
+        "M-2 2Q-1.2 -.2 4 -.1L6.8 .24L7.2 3.76Q4.1 3.1 .35 4.05L-2 3.36Z",
+        wine,
+        ink,
+        0.85,
+      );
+      f("M-.8 1.36L.46 .6L6.4 .33L6.48 1.16L1.57 1.73Z", white);
+      f("M-.8 3.04Q.4 1.9 4.09 2.97L.14 3.57Z", scarlet);
+      pop();
+    } else if (m.hurt > 0.2 || m.landing > 0.4) {
+      p("M-2 3.3L-.7 1.66L5.1 1.3L7 3.1L5 4L1 3.55Z", white, ink, 0.71);
+      l("M-.8 2.79L5.26 2.59", ruby, 0.44);
+    } else if (m.focus || m.wind > 0.1)
+      p("M-1 2L6 1.5L7 3L-.5 3.7Z", white, ink, 0.9);
+    else l("M-2 1.5Q.2 4.3 6.46 2.13", ink, 1.15);
     pop();
     fourArm(-1, true, m);
     fourArm(-1, false, m);
@@ -433,7 +497,15 @@ window.paintSetA = (() => {
     f("M-4 -12L2 -9L2 -2L0 -5Z", "#96bdcb");
     f("M-6 -17L-2 -12L-4 -8Z", cyan);
     p("M0 -21L2 -28L6 -27L7 -20Z", cyan);
-    at(5, -25, -m.lean * 0.42 - 0.03 * m.breath);
+    at(
+      5,
+      -25,
+      -m.lean * 0.42 -
+        0.03 * m.breath +
+        0.17 * m.gaze -
+        0.33 * m.hurt +
+        0.16 * m.landing,
+    );
     p("M-3 2Q-8 -6 -21 -14Q-4 -16 5 -9L8 -6L9 1L6 5L3 6Z", ink);
     f("M-18 -13Q-8 -13 3 -7L-5 -7L-2 -3Z", "#444f71");
     f("M-15 -12L-7 -10L-3 -8Z", gray);
@@ -442,11 +514,27 @@ window.paintSetA = (() => {
     l("M-1 -6L2 -6L6 -5", ice, 0.67);
     if (m.dash > 0.16 || m.run) {
       p("M-3 -6L7 -7L11 -2L10 .6L4 2L1 0Z", ink);
-      f("M1 -5L8 -5L9 -3L4 -2Z", lime);
-      l("M4 -4.5L7 -4.5", white, 0.5);
+      at(
+        0,
+        -3.5 + 0.42 * m.gaze,
+        0,
+        1,
+        (1 - 0.79 * m.squint) * (m.focus ? 0.75 : 1),
+      );
+      f("M1 -1.5L8 -1.5L9 .5L4 1.5Z", m.dash > 0.3 ? ice : lime);
+      l("M4 -1L7 -1", white, 0.5);
+      if (m.dash > 0.19) f("M-.8 -.45L9 -.1L6 .4L4 .39Z", white);
+      pop();
     } else {
-      p("M-.4 -4.6L5 -4L6 -2L2 -1.3Z", lime, ink, 0.8);
-      l("M4 .7L7 -.2L9 .3", ink, 0.86);
+      const lid = (1 - 0.9 * m.squint) * (m.focus || m.weak ? 0.68 : 1);
+      at(0, -3 + 0.47 * m.gaze, 0, 1, lid);
+      p("M-.4 -1.6L5 -1L6 1L2 1.7Z", lime, ink, 0.8);
+      e(4, 0.25, 0.56, 0.92, ink);
+      pop();
+      if (lid < 0.27) l("M1 -3.6L5.51 -2.15L2.1 -1.9", ink, 0.83);
+      if (m.hurt > 0.25 || m.weak)
+        p("M3.4 1L5 -.1L7 -.26L9 .44L6 1.4Z", m.hit ? white : ink, ink, 0.73);
+      else l(m.focus ? "M4 .7L7 -.2L9 .3" : "M3 -.16Q5 1.44 9 .3", ink, 0.86);
     }
     p("M2 2L7 1L7 4L3 5Z", blue, ink, 0.8);
     pop();
@@ -553,6 +641,14 @@ window.paintSetA = (() => {
       0.35 * hurt;
     const m = {
       id,
+      focus: !!motion?.alert,
+      gaze: motion?.lookY || 0,
+      weak: (motion?.hp ?? 100) <= 30,
+      squint: Math.max(
+        hurt,
+        landing * 0.7,
+        attack ? 0 : 1 - Math.abs((t % 3.8) - 3.45) * 12,
+      ),
       landing,
       apex,
       t,
@@ -569,6 +665,7 @@ window.paintSetA = (() => {
             (gait === "fall" ? 0.6 : 0.4) * smooth(motion.airQ ?? 0)
           : +(gait === "fall"),
       hit,
+      hurt,
       wind,
       shot,
       dash,

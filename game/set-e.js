@@ -13,6 +13,7 @@
     return max(0, (layered ? -1 : 1) * sin(angle));
   }
   let c, t, s, q, w, move, jump, fall, air, strike, wind, hurt, idle;
+  let focused, weak, lookY;
   function path(d, f, b = K, n = w) {
     let p = paths.get(d);
     if (!p) {
@@ -214,7 +215,9 @@
       strike * 0.31 +
       0.2 * wind +
       0.13 * air +
-      0.23 * hurt;
+      0.45 * hurt +
+      (focused ? 0.17 * (1 - strike) : 0) +
+      (weak ? 0.12 * (1 + sin(11 * t)) : 0);
     // The folded sensory slits and quills replace eyes on a Vulpimancer.
     path(
       "M-13 1L-15 -7L-10 -6L-11 -10L-8 -10L-10 -15L-5 -12L-6 -16L0 -12L-1 -17L4 -13Q12 -11 15 -5L17 2L11 6L3 9L-7 6Z",
@@ -222,7 +225,21 @@
     );
     fill("M-13 -5L-7 -2L-8 -7L-2 -4L4 3L15 1L7 7L-7 6L-11 3Z", rust);
     fill("M-6 -9L-.6 -11L2 -10L2 -12L7 -10L10 -8L7 -8L12 -5L5 -7L-1 -6Z", sun);
-    line("M-8 -1L-5 2L-5 6M-5 -2L-2 1L-2 5M-2 -3L1 0L1 3", shadow, 1);
+    // The folds fan outward when tracking a scent, then flatten on impact.
+    const flare = max(strike, wind, focused ? 0.81 : 0) * (1 - hurt);
+    at(-3, 1, 0.31 * hurt - 0.18 * flare, 1 + 0.24 * flare, 1 - 0.61 * hurt);
+    line(
+      "M-5 -2L-2 1L-2 5M-2 -3L1 0L1 4M1 -4L4 -1L4 2",
+      shadow,
+      1 + 0.68 * flare,
+    );
+    if (flare > 0.36)
+      line(
+        "M-3.1 -.04L-2 1L-2 3M.24 -.58L1 .12L1 2M3 -2L4 -1L4 .56",
+        sun,
+        0.66,
+      );
+    pop();
     at(2, 2, 0.17 + open);
     path("M-1 -1L15 -3L17 .5L15 6L11 6L12 9L8 7L6 10L4 7L1 8L-2 3Z", orange);
     fill("M0 3L7 3L14 2L13 5L9 5L10 7L6 5L5 8L4 5Z", rust);
@@ -237,11 +254,13 @@
     c.closePath();
     c.fillStyle = "#281227";
     c.fill();
-    if (open > 0.29) {
-      at(4, 4, 0.1 + open * 0.67);
+    if (open > 0.23) {
+      at(4, 3.84, 0.07 + open * 0.57, 1 + (weak ? 0.19 : 0), 1);
       fill("M0 0L2 -1L5 -1L9 .5L8 2L3 2Z", "#d43b4f");
       pop();
     }
+    at(1, 1, -0.115 * flare + 0.12 * hurt);
+    c.translate(-1, -1);
     path(
       "M1 2L4 -3L13 -2L17 -4L18 0L16 4L14 1L12 4L10 1L7 3L6 0L4 2L3 1Z",
       ivory,
@@ -250,6 +269,8 @@
     );
     fill("M2 1L4 -3L13 -2L17 -4L17 -2L13 -.3L5 -1Z", K);
     line("M2 -4L6 -3L12 -3L15 -5", rust, 0.87);
+    if (flare > 0.2) line("M4 -6L8 -5L12 -5L14 -6", shadow, 1.17);
+    pop();
   }
   function vulpimancer() {
     w = 1.64;
@@ -285,7 +306,14 @@
     at(
       x + 22.8 + 1.4 * idle + 2 * strike,
       y - 5 + idle * 0.48 + hurt,
-      -0.09 * idle - 0.15 * jump - 0.17 * strike + 0.14 * fall,
+      -0.09 * idle -
+        0.15 * jump -
+        0.17 * strike +
+        0.14 * fall +
+        0.33 * lookY -
+        0.43 * hurt +
+        0.18 * land +
+        (weak ? 0.13 : 0),
     );
     snarl();
     pop();
@@ -350,10 +378,21 @@
   function eye(x, y, a, b, blink) {
     at(x, y, 0, a, b);
     oval(0, 0, 1.2, 1.18, g3, K, 0.25);
-    c.scale(1, 1 - 0.78 * blink);
+    const focus = focused ? 0.37 * (1 - strike) : 0;
+    c.rotate(0.19 * lookY + focus * 0.41);
+    c.scale(
+      1,
+      1 - max(0.89 * blink, 0.87 * hurt, 0.57 * land, weak ? 0.42 : 0, focus),
+    );
     oval(0.1, 0, 1, 1, cyan, K, 0.2);
     fill("M-.79 .24L-.45 .34L.19 .69L.9 .3Q.1 1.53 -.79 .24Z", "#00ba95");
-    oval(0.28, 0, 0.27, 0.82, K);
+    oval(
+      0.28,
+      0.33 * lookY,
+      0.27 + strike * 0.17 - 0.24 * focus,
+      0.83 - 0.19 * Math.abs(lookY),
+      K,
+    );
     oval(-0.18, -0.43, 0.26, 0.22, W);
     pop();
   }
@@ -467,12 +506,31 @@
     trapHalf(6, -13, 0.88, 0.29 + idle * 0.07 - 0.31 * strike);
     trapHalf(-5, -13, -1.05, -0.19 - idle * 0.08 + 0.39 * strike);
     path("M-10 -17L1 -11L10 -17L6 -10L1 -7L-6 -10Z", cream, K, 1.04);
-    at(2.2, -19 + idle * 0.54, 0.07 + 0.19 * strike - 0.15 * wind);
+    at(
+      2.2,
+      -19 + idle * 0.54,
+      0.07 + 0.19 * strike - 0.15 * wind + 0.18 * lookY - 0.32 * hurt,
+    );
     path("M-5 -2Q-4 -8 3 -8L7 -13L7 -7L5 -5L6 1L4 5L1 7L-4 5Z", g1);
     fill("M-4 -3L-2 -6L-1 -2L.32 3L4 3L1 6L-3 4Z", jade);
     fill("M-3 -4L-.08 -7L4 -7L6 -10L4 -6Z", g2);
     eye(1.08, -2, 3.47, 3.77, max(hurt, max(0, 1 - abs((t % 3.74) - 3) * 11)));
-    line("M-.8 3L1.5 3.6L4 3", g4, 0.82);
+    if (hurt > 0.24 || strike > 0.24 || weak) {
+      path(
+        "M-1 4L-.31 2.93L3.12 2.94L4.18 4.59L2.75 5.17L.27 4.52Z",
+        K,
+        K,
+        0.37,
+      );
+      fill("M-.27 3.11L1.39 3.35L.58 4.17ZM1.69 3.32L3 3.23L2.68 4.04Z", cream);
+    } else
+      line(
+        focused || land > 0.24
+          ? "M-.85 3.6L1.33 2.54L3.86 3.19"
+          : "M-.8 3Q.48 4.94 4 3",
+        g4,
+        0.94,
+      );
     pop();
     path("M-6 -3L1 -2L5 -3L5 1L-1 2L-6 1Z", K);
     fill("M-6 -1.87L4 -.82L4 .54L-6 -.46Z", W);
@@ -495,6 +553,9 @@
     const pace = min(1, max(0, motion?.speed ?? 1));
     move = locomotion === "move" ? pace : 0;
     land = motion?.landing || 0;
+    focused = !!motion?.alert;
+    weak = (motion?.hp ?? 100) <= 30;
+    lookY = motion?.lookY || 0;
     const flight = min(1, max(0, motion?.airQ ?? 0));
     const ease = flight * flight * (3 - 2 * flight);
     apex = motion?.apex ?? (locomotion === "jump" && layered ? ease : 0);

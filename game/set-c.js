@@ -339,9 +339,19 @@
     circuit(
       "M-6 6 L-3.4 3.4 L-3.5 .5 M-3.7 11 L-3.7 7.5 L-1.2 5.7 L-1.2 2.5 M-2 12 L1.2 8.2 L1.2 5.5 L3.5 3.6",
     );
+    // A single optical ring acts as an aperture and contracts to a line on impact.
+    const gaze = motion?.lookY || 0,
+      weak = (motion?.hp ?? 100) <= 30;
     const blink =
-      1 - 0.72 * Math.pow(max(0, cos(t * 1.95 - 2.4)), 125) * (1 - snap);
-    joint(3.6, -0.3, -0.04, 1, blink);
+      1 -
+      max(
+        0.86 * Math.pow(max(0, cos(t * 1.95 - 2.4)), 125) * (1 - snap),
+        hurt ? 0.91 * sin(PI * k) : 0,
+        landing * 0.64,
+        motion?.alert ? 0.38 * (1 - snap) : 0,
+        weak ? 0.31 : 0,
+      );
+    joint(3.6, -0.3 + 1.12 * gaze, -0.04 + gaze * 0.27, 1, blink);
     dot(0, 0, 2.8 + snap, 3.9 + snap, "#223417");
     dot(
       0,
@@ -349,9 +359,13 @@
       2.1 + snap * 0.75,
       3.05 + snap * 0.68,
       carbon,
-      lime,
+      hurt ? "#ff8e61" : weak ? "#eba74e" : lime,
       1.25 + pulse * 0.24,
     );
+    if (motion?.alert && !hurt) {
+      dot(0.47, 0.81 * gaze, 0.85, 1.38, ice);
+      line("M-3.9 0H-2.25M2.25 0H3.5", lime, 0.57);
+    }
     if (snap > 0.01) {
       dot(0, 0, 2.1 * snap, 3.2 * snap, "#fbffdd");
       if (snap > 0.68) {
@@ -588,12 +602,21 @@
       1.2,
     );
     line("M-4.5 -.4 L-2.3 1 L-2 2.4 L-.1 3.3", night, 0.59);
+    const gaze = motion?.lookY || 0,
+      weak = (motion?.hp ?? 100) <= 30;
+    const squint = max(
+      0.72 * Math.pow(max(0, cos(t * 2.27 - 2.4)), 110),
+      hurt ? 0.91 * sin(PI * k) : 0,
+      landing * 0.62,
+      weak ? 0.48 : 0,
+      motion?.alert ? 0.35 * (1 - dive) : 0,
+    );
     joint(
       4.19,
-      -2.4,
-      -0.32,
+      -2.4 + 0.85 * gaze,
+      -0.32 + 0.15 * gaze + (motion?.alert ? 0.23 : 0),
       1.09,
-      1.15 - 0.6 * Math.pow(max(0, cos(t * 2.27 - 2.4)), 110),
+      1.15 - squint,
     );
     paint(
       "M-3.2 -1.4 Q-1.3 -3.2 3.3 -2.2 Q3.7 2.8 -.2 2 Q-2.4 1.7 -3.2 -1.4Z",
@@ -601,9 +624,18 @@
       ink,
       0.8,
     );
-    dot(0.5, -0.27, 1.75, 1.85, dive > 0.52 ? "#f3a5ff" : "#b449ff");
-    dot(0.99, -0.4, 0.53, 1.48, ink);
+    c.translate(0.37 * (motion?.alert ? 1 : 0), gaze * 0.38);
+    dot(
+      0.5,
+      -0.27,
+      1.75 + dive * 0.43,
+      1.85,
+      dive > 0.52 ? "#f3a5ff" : "#b449ff",
+    );
+    dot(0.99, -0.4, weak ? 0.86 : motion?.alert ? 0.36 : 0.57, 1.49, ink);
     dot(0.1, -1, 0.42, 0.5, ice);
+    if (dive > 0.36)
+      line("M-.8 -.59L-3.2 -.62M2.07 -.57L4.12 -.6", "#ffd5ff", 0.57);
     c.restore();
     c.restore();
     c.restore();

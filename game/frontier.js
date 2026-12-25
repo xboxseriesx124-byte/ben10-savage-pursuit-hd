@@ -445,6 +445,7 @@
     fx,
     score,
     respawn,
+    surfaces,
     freeze,
     shake,
     headline,
@@ -465,6 +466,7 @@
     Wrist.reset();
     stage = sel = which;
     lv = terrain[stage];
+    surfaces = WorldPhysics.missions(lv);
     arena = lv.arena;
     t = 0;
     battle = false;
@@ -499,6 +501,7 @@
       flash: 0,
       lastZ: 0,
     };
+    FamilyTeam.start(me, stage, true, lv.blocks[0][1]);
     cam = clamp(me.x - 215, 0, arena);
     foes = lv.foes
       .filter((a) => a[1] > me.x - 72)
@@ -579,6 +582,12 @@
   }
   function change(i) {
     if (!forms[i] || i === me.form || me.change > 0.13 || me.hp <= 0) return;
+    const pos = WorldPhysics.fit(me.x, me.y, surfaces, heroBounds(i), 13);
+    if (!pos) {
+      announce("Find room to transform", 1);
+      return;
+    }
+    Object.assign(me, pos);
     Omni.cancelRoll(me);
     me.previous = me.form;
     me.form = i;
@@ -601,13 +610,18 @@
     type = "bolt",
     life = 2.2,
   ) {
+    if (!enemy && !WorldPhysics.clearPath(surfaces, me.x, y, x, y)) return;
     shots.push({ x, y, vx, vy, r, color, damage, enemy, type, life });
   }
   function strike(e, dmg, color) {
     if (e.hp <= 0 || e.state === "dead") return;
     e.hp -= dmg;
     e.hurt = 0.115;
-    if (!e.isBoss) e.x = clamp(e.x + sgn(e.x - me.x) * 10, e.left, e.right);
+    if (!e.isBoss) {
+      const x = e.x;
+      e.x = clamp(x + sgn(x - me.x) * 10, e.left, e.right);
+      resolveEnemy(e, x, e.y);
+    }
     burst(e.x, e.y - e.h * 0.53, color, e.isBoss ? 14 : 7);
     if (e.hp <= 0) {
       score += e.isBoss ? 1500 : 100;
@@ -624,6 +638,7 @@
   }
   function damage(n, x) {
     if (me.inv > 0 || me.hp <= 0 || wonAt || me.dash > 0) return;
+    if (me.team.kit > 0 || FamilyTeam.intercept(me)) return;
     me.hp = Math.max(0, me.hp - n);
     me.inv = 1.03;
     me.flash = 0.25;
@@ -659,13 +674,34 @@
     taps.clear();
     BenAudio.duck(true);
   }
+  function heroBounds(i) {
+    const size = WorldPhysics.body(forms[i].id);
+    return {
+      ...size,
+      left: battle ? arena + Math.max(17, size.half) : size.half,
+      right: arena + W - Math.max(size.half, 18),
+      top: 79,
+      stick: 2,
+      step: 2,
+    };
+  }
   function heroStep(dt) {
     const m = me;
+    const oldX = m.x,
+      bounds = heroBounds(m.form);
     const prior = Omni.move(m, dt, {
       autoFire: !!opt.autoFire,
       viewLeft: cam,
       viewRight: cam + W,
-      foes,
+      foes: foes.filter((e) =>
+        WorldPhysics.clearPath(
+          surfaces,
+          m.x,
+          m.y - bounds.height * 0.55,
+          e.x,
+          e.y - e.h * 0.46,
+        ),
+      ),
       pressed,
       tap,
       forms,
@@ -675,23 +711,15 @@
       strike,
       accent: lv.accent,
       shake: (v) => (shake = v),
-      left: battle ? arena + 17 : 14,
-      right: arena + W - 18,
+      left: bounds.left,
+      right: bounds.right,
     });
-    if (m.y < 79) {
-      m.y = 79;
-      m.vy = Math.max(m.vy, 0);
-    }
-    m.ground = false;
-    if (m.vy >= 0) {
-      for (const [x, y, w] of [...lv.blocks, ...lv.ledges]) {
-        if (m.x < x - 8 || m.x > x + w + 8 || prior > y + 0.2 || m.y < y)
-          continue;
-        if (m.vy > 400) burst(m.x, y, lv.accent, 5, 54);
-        m.vy = 0;
-        m.y = y;
-        m.ground = true;
-      }
+    const speed = m.vy;
+    const contact = WorldPhysics.resolve(m, oldX, prior, surfaces, bounds);
+    if (contact.floor && speed > 400) burst(m.x, m.y, lv.accent, 5, 54);
+    if (contact.wall && m.dash) {
+      m.dash = 0;
+      burst(m.x, m.y - 18, lv.accent, 5);
     }
     if (m.y > H + 70) {
       end(false);
@@ -978,7 +1006,19 @@
     state(e, "idle", e.cd);
     e.act = "";
   }
+  function resolveEnemy(e, x, y) {
+    const hit = WorldPhysics.resolve(e, x, y, surfaces, {
+      half: e.w * 0.37,
+      height: e.h * 0.87,
+      oneWay: false,
+      left: e.left,
+      right: e.right,
+    });
+    if (hit.wall && !e.isBoss) e.face = -hit.wall;
+  }
   function enemyStep(e, dt) {
+    const ox = e.x,
+      oy = e.y;
     if (e.hurt > 0) e.hurt -= dt;
     if (e.state === "dead") {
       e.rem -= dt;
@@ -1068,6 +1108,7 @@
       }
     }
     e.x = clamp(e.x, e.left, e.right);
+    resolveEnemy(e, ox, oy);
     if (b && e.rest > 0) return;
     if (
       abs(me.x - e.x) < e.w * (e.air ? 0.3 : 0.39) + 10 &&
@@ -1091,12 +1132,26 @@
     const oldX = me.x;
     if (!wonAt) heroStep(dt);
     if (mode !== "play") return;
+    if (!wonAt) FamilyTeam.step(me, dt, me.x / arena, battle, burst);
     for (const e of foes) enemyStep(e, dt);
     if (!wonAt) Omni.animate(me, forms[me.form], oldX, dt);
     if (!wonAt) Wrist.step(me, dt, "mutant");
     else Wrist.close();
     foes = foes.filter((e) => e.hp > 0 || e.rem > 0);
     for (const s of shots) {
+      if (
+        !WorldPhysics.clearPath(
+          surfaces,
+          s.x,
+          s.y,
+          s.x + dt * s.vx,
+          s.y + dt * s.vy,
+        )
+      ) {
+        s.life = 0;
+        burst(s.x, s.y, s.color, 3, 40);
+        continue;
+      }
       s.x += dt * s.vx;
       s.y += dt * s.vy;
       s.life -= dt;
@@ -1600,7 +1655,36 @@
         e.stop > 0 ? "#dcfc5f" : "#92ff33",
       );
   }
-  function player(m = me, tick = t) {
+  // Tuck the pose back from a nearby wall, then mask only overhanging art
+  // (arms, tails or attack trails). The physical foot anchor stays unchanged.
+  function poseOrigin(m, id, blocks) {
+    const reach = [0, 23, 34, 33, 24, 27, 28, 33, 41, 14, 25, 24, 25, 27][id];
+    const height = WorldPhysics.body(id).height;
+    let l = -Infinity,
+      r = Infinity,
+      top = -Infinity;
+    for (const b of blocks) {
+      if (b.thin || b.y >= m.y - 1 || b.y + b.h < m.y - height - 28) continue;
+      if (b.y + b.h <= m.y - height + 0.02) {
+        if (b.x < m.x + reach && b.r > m.x - reach)
+          top = Math.max(top, b.y + b.h);
+      } else if (b.r <= m.x) l = Math.max(l, b.r);
+      else if (b.x >= m.x) r = Math.min(r, b.x);
+    }
+    if (l > m.x - 205 || r < m.x + 205 || top > m.y - height - 27) {
+      c.beginPath();
+      const start = Math.max(m.x - 220, l);
+      c.rect(
+        start,
+        Math.max(m.y - 136, top),
+        Math.min(m.x + 220, r) - start,
+        156,
+      );
+      c.clip();
+    }
+    return r - l < reach * 2 ? (r + l) / 2 : clamp(m.x, l + reach, r - reach);
+  }
+  function player(m = me, tick = t, blocks = surfaces) {
     const t = tick,
       f = forms[m.form],
       motion = m.motion;
@@ -1618,9 +1702,10 @@
           : !m.ground
             ? motion?.airQ || 0
             : (t * 2) % 1;
-    if (m.ground) oval(m.x, m.y + 1, 22, 4, "#100c1d94");
     c.save();
-    c.translate(m.x, m.y);
+    const x = poseOrigin(m, f.id, blocks);
+    if (m.ground) oval(x, m.y + 1, 22, 4, "#100c1d94");
+    c.translate(x, m.y);
     c.scale(m.face, 1);
     if (m.dash || (m.dodge && !m.rolling)) {
       for (let j = 0; j < 6; j++)
@@ -1873,9 +1958,11 @@
         rect(x - 1.6, y - 5, 3.2, 10, ice);
       }
     }
+    FamilyTeam.field(c, me, cam);
     for (const e of foes) foe(e);
     for (const s of shots) drawShot(s);
     player();
+    FamilyTeam.effects(c, me, cam, WorldPhysics.body(forms[me.form].id));
     Omni.reticle(c, me, t);
     for (const p of fx) {
       c.globalAlpha = 1 - p.age / p.max;
@@ -1883,6 +1970,8 @@
     }
     c.restore();
     if (mode !== "choose") hud();
+    if (mode === "play" && !wonAt && t >= showUntil)
+      FamilyTeam.radio(c, me, me.x - cam, me.y);
   }
   function hot(x, y, w, h, run, focus) {
     rects.push({ x, y, w, h, run, focus });
@@ -2280,6 +2369,7 @@
     plate(227, 72, 314, 291, ink + "fa", 17);
     const win = mode === "win",
       fail = mode === "fail";
+    if (win) FamilyTeam.debrief(c, me);
     txt(
       "0" + (stage + 1) + "   /   " + lv.name.toUpperCase(),
       384,
@@ -2587,7 +2677,8 @@
       try {
         c = ctx;
         for (const s of shots) drawShot(s, clock);
-        if (showPlayer) player(hero, clock);
+        if (showPlayer)
+          player(hero, clock, WorldPhysics.campaign(TProject.Global));
         Omni.reticle(c, hero, clock);
       } finally {
         c = other;

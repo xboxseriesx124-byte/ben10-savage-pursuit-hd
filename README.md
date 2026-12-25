@@ -1,14 +1,29 @@
-# Ben 10 · Savage Pursuit HD 5.2
+# Ben 10 · Savage Pursuit HD 5.3
 
-**[Windows EXE](https://github.com/xboxseriesx124-byte/ben10-savage-pursuit-hd/releases/download/v5.2.0-experimental.1/Ben10-HD-v5.2-Experimental.exe)** · **[Android APK](https://github.com/xboxseriesx124-byte/ben10-savage-pursuit-hd/releases/download/v5.2.0-experimental.1/Ben10-HD-v5.2-Experimental.apk)** · [Release notes](docs/notes-v5.2.md) · [Report a bug](https://github.com/xboxseriesx124-byte/ben10-savage-pursuit-hd/issues/new?template=bug-report.md)
+**[Windows EXE](https://github.com/xboxseriesx124-byte/ben10-savage-pursuit-hd/releases/download/v5.3.0-experimental.1/Ben10-HD-v5.3-Experimental.exe)** · **[Android APK](https://github.com/xboxseriesx124-byte/ben10-savage-pursuit-hd/releases/download/v5.3.0-experimental.1/Ben10-HD-v5.3-Experimental.apk)** · [Release notes](docs/notes-v5.3.md) · [Report a bug](https://github.com/xboxseriesx124-byte/ben10-savage-pursuit-hd/issues/new?template=bug-report.md)
 
-Play a six-stage campaign and six **Operation Mutant** missions as Ben and 12 aliens. This unofficial fan project runs offline. **V5.2 is an experimental release for Windows and Android** with English menus and instructions. You may encounter animation, collision, performance or save issues.
+Play a six-stage campaign and six **Operation Mutant** missions as Ben and 12 aliens. This unofficial fan project runs offline. **V5.3 is an experimental release for Windows and Android** with English menus and instructions. You may encounter animation, collision, performance or save issues.
 
-![Touch controls in the campaign and Operation Mutant](docs/android-v5.jpg)
+![The team by the Rust Bucket, Gwen’s shield, Max’s first aid kit and XLR8 at the jungle gate](docs/field-v5.3.jpg)
+
+## Family support
+
+Gwen and Grandpa Max join Ben at the Rust Bucket. They follow the two Transmodulator signals and send route hints over the radio. In Operation Mutant, the team tracks a new signal from Amber Coast to Electric City. Each victory unlocks a short mission report on the results screen.
+
+The two allies act automatically. You keep control of Ben or his current alien. Each ally can intervene once per stage attempt.
+
+| Ally | Trigger | Effect |
+| --- | --- | --- |
+| Gwen | The next regular hit at 60 HP or less | Blocks the hit and shields you for 2.8 seconds. |
+| Grandpa Max | 30 HP or less | Sends a kit that restores 30 HP after a one-second throw. |
+
+A fall into a pit is still fatal. The action continues during radio calls. Open the Omnitrix to hide the radio panel while choosing a form.
+
+![Field animations and radio portraits](docs/family-v5.3.jpg)
 
 ## Play on Windows
 
-Run `Ben10-HD-v5.2-Experimental.exe` on **64-bit Windows 10 or 11**. The game is portable. Windows may display an unknown publisher warning because the EXE is unsigned.
+Run `Ben10-HD-v5.3-Experimental.exe` on **64-bit Windows 10 or 11**. The game is portable. Windows may display an unknown publisher warning because the EXE is unsigned.
 
 If you played an earlier Windows build, close the game and back up `%APPDATA%\Ben10-SavagePursuit-Remaster` before updating. These builds share a save folder.
 
@@ -19,25 +34,25 @@ Choose **Play** for the campaign or **Operation Mutant** for the mission map. Pr
 Read the [WebView test results](#test-results-and-limitations) before installing this experimental APK.
 
 1. Use **Android 8.0 or later** with an up-to-date Android System WebView. On some devices, Chrome provides WebView.
-2. Open `Ben10-HD-v5.2-Experimental.apk` on your device. Android may warn you about installing an app from outside the store. If needed, allow your file manager to install this APK and revoke that permission afterward.
+2. Open `Ben10-HD-v5.3-Experimental.apk` on your device. Android may warn you about installing an app from outside the store. If needed, allow your file manager to install this APK and revoke that permission afterward.
 3. Hold the device in landscape. Choose **Play** for the campaign or **Operation Mutant** for the extra missions.
 
 **Keep your save.** If you have a previous Android build signed with the same test key, install the update over it. Uninstalling the game or clearing app data deletes local progress. Windows and Android have separate saves.
 
 ## Verify your download
 
-Compare the SHA-256 value for your file with its entry in [SHA256SUMS.txt](https://github.com/xboxseriesx124-byte/ben10-savage-pursuit-hd/releases/download/v5.2.0-experimental.1/SHA256SUMS.txt). Run the matching command from the download folder.
+Compare the SHA-256 value for your file with its entry in [SHA256SUMS.txt](https://github.com/xboxseriesx124-byte/ben10-savage-pursuit-hd/releases/download/v5.3.0-experimental.1/SHA256SUMS.txt). Run the matching command from the download folder.
 
 **Windows EXE in PowerShell**
 
 ```powershell
-Get-FileHash .\Ben10-HD-v5.2-Experimental.exe -Algorithm SHA256
+Get-FileHash .\Ben10-HD-v5.3-Experimental.exe -Algorithm SHA256
 ```
 
 **Android APK on Linux**
 
 ```sh
-sha256sum Ben10-HD-v5.2-Experimental.apk
+sha256sum Ben10-HD-v5.3-Experimental.apk
 ```
 
 ## Use the Omnitrix
@@ -72,6 +87,7 @@ With the dial closed, you can switch directly using the number row or numeric ke
 
 On a compatible Xbox-style controller, use the D-pad or left stick to move, **A** to jump, **X** to attack, **RB** to dodge, **Y** to open or confirm the Omnitrix, **LT/RT** to cycle forms, **LB** to open the list and **Start** to pause.
 
+- **Walls and ceilings** stop fast movement. Thin platforms let you jump through from below. Stay on the upper route through the ruins to use the new crossing. Step away from an obstacle before transforming if a larger form cannot fit.
 - **Stomp** a regular enemy by landing on its head. Hold Jump to bounce higher. Avoid landing on bosses and mines.
 - **Dodge** in the direction you want to move. The orange ring shows the cooldown. After an air dodge, land before trying another.
 - **Aim** with the green target marker. Ranged attacks lead moving enemies and keep tracking while you back away. In close combat, Ben and the aliens can turn to strike a nearby enemy behind them.
@@ -104,12 +120,12 @@ Choose **Origin** or **Rupture** on the mission map. Each sector has three missi
 
 | Platform | Download | Notes |
 | --- | --- | --- |
-| Windows 10/11, 64-bit | [V5.2 portable EXE](https://github.com/xboxseriesx124-byte/ben10-savage-pursuit-hd/releases/download/v5.2.0-experimental.1/Ben10-HD-v5.2-Experimental.exe) | [V5.2](docs/notes-v5.2.md) |
-| Android 8.0+ | [V5.2 APK](https://github.com/xboxseriesx124-byte/ben10-savage-pursuit-hd/releases/download/v5.2.0-experimental.1/Ben10-HD-v5.2-Experimental.apk) | [V5.2](docs/notes-v5.2.md) |
+| Windows 10/11, 64-bit | [V5.3 portable EXE](https://github.com/xboxseriesx124-byte/ben10-savage-pursuit-hd/releases/download/v5.3.0-experimental.1/Ben10-HD-v5.3-Experimental.exe) | [V5.3](docs/notes-v5.3.md) |
+| Android 8.0+ | [V5.3 APK](https://github.com/xboxseriesx124-byte/ben10-savage-pursuit-hd/releases/download/v5.3.0-experimental.1/Ben10-HD-v5.3-Experimental.apk) | [V5.3](docs/notes-v5.3.md) |
 | Windows 10/11, 64-bit | [V4 portable EXE](https://github.com/xboxseriesx124-byte/ben10-savage-pursuit-hd/releases/download/v4.0.0-experimental.1/Ben10-HD-v4-Experimental.exe) | [V4](docs/notes-v4.md) |
 | Windows 10/11, 64-bit | [V3 portable EXE](https://github.com/xboxseriesx124-byte/ben10-savage-pursuit-hd/releases/download/v3.0.0-experimental.1/Ben10-HD-v3-Experimental.exe) | [V3](docs/notes-v3.md) |
 
-[V5.2 release and checksums](https://github.com/xboxseriesx124-byte/ben10-savage-pursuit-hd/releases/tag/v5.2.0-experimental.1) · [Browse all releases](https://github.com/xboxseriesx124-byte/ben10-savage-pursuit-hd/releases)
+[V5.3 release and checksums](https://github.com/xboxseriesx124-byte/ben10-savage-pursuit-hd/releases/tag/v5.3.0-experimental.1) · [Browse all releases](https://github.com/xboxseriesx124-byte/ben10-savage-pursuit-hd/releases)
 
 The V3 and V4 Windows builds have Portuguese menus.
 
@@ -148,13 +164,16 @@ The script verifies alignment, the signature and every packaged game file. It st
 Use Node.js 22 or later and Python 3.9 or later. Build the APK first. To use a specific Chromium executable, set `CHROMIUM` to its path.
 
 ```sh
-node --test tests/omni.test.cjs
+node --test tests/omni.test.cjs tests/physics.test.cjs tests/support.test.cjs
 python3 -m pip install playwright
 python3 -m playwright install chromium
 python3 tests/mobile.py
 python3 tests/live.py
 python3 tests/profile.py
 python3 tests/layout.py
+python3 tests/walls.py
+python3 tests/enemy-walls.py
+python3 tests/traversal.py
 python3 tests/combat.py
 python3 tests/tactics.py
 python3 tests/campaign.py
@@ -163,9 +182,13 @@ python3 tests/mutantes.py
 
 ## Test results and limitations
 
-- **Android.** The signed APK installed on an Android 14 x86-64 emulator. Android reported the expected version and SHA-256. Its WebView 113 renderer crashed at startup. A separate test app showing a single static HTML heading also crashed at the same point in WebView. Gameplay on a physical Android device remains unverified. Please include your device model and Android System WebView version in any report.
+- **Android.** The 5.3 package passed signature, alignment and file checks. We tested touch input in Chromium with the packaged assets. The previous 5.2 APK installed on an Android 14 x86-64 emulator. Android reported the expected version and SHA-256. Its WebView 113 renderer crashed at startup. A separate test app showing a single static HTML heading also crashed at the same point in WebView. Gameplay on a physical Android device remains unverified. Please include your device model and Android System WebView version in any report.
 - **Windows.** Wine 12 launched the portable EXE. The campaign, jumps, live dial, alien list, transformations and full screen worked in that test. Native Windows and audio playback in Wine remain unverified.
-- **Gameplay.** All 17 movement and combat tests passed. Chromium tests exercised touch input using the APK assets, including selecting an alien while moving. The campaign test advanced through all six stages using scripted transitions and simulated boss damage. Simulated controls completed all six Operation Mutant missions and collected 18 DNA samples.
+- **Gameplay.** All 33 movement, physics and support tests passed. We tested every playable form at the jungle gate and exercised 44 campaign enemy spawns. A separate replay used movement and jump inputs to cross the four platform stages as Ben with damage and stomp bounces disabled. The campaign test advanced through all six stages using scripted transitions and simulated boss damage. Simulated controls completed all six Operation Mutant missions and collected 18 DNA samples.
+
+## Design references
+
+The campaign follows the original in-game comic. The new dialogue and support events are original to this build. Character research included the TVmaze episode guides for [Truth](https://www.tvmaze.com/episodes/92257/ben-10-2x01-truth), [Dr. Animo and the Mutant Ray](https://www.tvmaze.com/episodes/92268/ben-10-2x12-dr-animo-and-the-mutant-ray) and [The Return](https://www.tvmaze.com/episodes/92280/ben-10-3x11-the-return-1). Technical references included the [Box2D collision documentation](https://box2d.org/documentation/md_collision.html) and Glenn Fiedler’s [Fix Your Timestep!](https://gafferongames.com/post/fix_your_timestep/). The game uses its own collision solver.
 
 ## Credits
 

@@ -25,7 +25,14 @@
     if (!paths.has(d)) paths.set(d, new Path2D(d));
     return paths.get(d);
   }
-  window.paintBat = function (c, t = 0, anim = "STAND", q = 0, phase = 1) {
+  window.paintBat = function (
+    c,
+    t = 0,
+    anim = "STAND",
+    q = 0,
+    phase = 1,
+    face = null,
+  ) {
     const state = anim || "STAND";
     q = sat(Number.isFinite(q) ? q : 0);
     const tier = phase >= 3 ? 3 : phase >= 2 ? 2 : 1;
@@ -550,7 +557,20 @@
                   chase ? 0.5 : 0,
                   rush ? 0.48 : 0.12 + 0.085 * trail,
                 );
-      const eyes = dying > 0.6 ? 0.045 : weak ? 0.5 : 0.96 + 0.1 * flap;
+      const focus = face?.focus ?? max(wind, spit);
+      const blink = (1 - focus) * max(0, 1 - Math.abs((t % 3.09) - 0.56) * 12);
+      const eyes =
+        dying > 0.6
+          ? 0.045
+          : weak
+            ? 0.5
+            : max(
+                0.065,
+                0.98 +
+                  0.08 * flap -
+                  focus * 0.24 -
+                  0.94 * max(blink, face?.hurt || 0),
+              );
       const burning = tiny ? "#ed8d28" : blazing ? "#ffcf38" : "#ff3927";
       if (!tiny && !dead && !fall && dying < 0.6)
         blaze(2, -8, 10.9, 10.6 + tier * 2.2, 5);
@@ -587,14 +607,14 @@
       joint(-10.7, 0.3, 0.19, 0.65, eyes);
       paint("M-3.7 -2.2 L2.5 .4 Q2.6 3 -2.1 2.3Z", light, flame, 0.8);
       c.restore();
-      joint(-4.8, -0.25, -0.25, 1, eyes);
+      joint(-4.8, -0.25, -0.13 - 0.26 * focus, 1, eyes);
       paint(
         "M-5.6 -.5 L3.9 -2.7 Q4.5 1.9 -.6 2.8 L-4.5 2.4Z",
         grad(-1, -2, -1, 3, "#ffbd2e", "#fff997", white),
         ember,
         0.87,
       );
-      flat("M-2.75 -.7 L-.95 -1.1 L-1.6 1.8Z", ink);
+      oval(-1.7, 0.18, 1.18 - focus * 0.53, 2.12, ink);
       oval(-0.72, 0.07, 0.6, 0.47, white);
       c.restore();
       flat("M-10 -.2 Q-9 -3.6 -3 -4 L3 -7.6 L-.8 -3.4Z", burning);

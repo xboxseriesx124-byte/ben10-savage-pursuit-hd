@@ -185,6 +185,13 @@ window.Omni = (() => {
       landTime: 0,
       impact: 0,
     });
+    a.hp = m.hp;
+    a.alert = !!(m.lock || m.swing || m.dash);
+    const eye = m.y - (f.id === 9 ? 21 : 43);
+    const look = m.lock
+      ? clamp((m.lock.y - m.lock.h * 0.46 - eye) / 88, -1, 1)
+      : 0;
+    a.lookY = (a.lookY || 0) + (look - (a.lookY || 0)) * Math.min(1, dt * 15);
     const distance = m.x - oldX;
     const moved = abs(distance) > 0.018;
     const rolling = m.ground && m.rolling && m.dodge > 0 && f.id === 1;
@@ -364,7 +371,17 @@ window.Omni = (() => {
       if (go && !m.swing && !m.lock) m.face = go;
       const v = f.speed * go;
       const accel =
-        go * m.vx < 0 ? (m.ground ? 5000 : 4250) : !go ? 3700 : 2500;
+        go * m.vx < 0
+          ? m.ground
+            ? 5000
+            : 3500
+          : !go
+            ? m.ground
+              ? 3700
+              : 2150
+            : m.ground
+              ? 2500
+              : 1940;
       m.vx += clamp(v - m.vx, -dt * accel, dt * accel);
     }
     m.x = clamp(m.x + m.vx * dt, ctx.left, ctx.right);

@@ -371,11 +371,14 @@
         text = Omnitrix.closet();
         break;
       case "help":
+        const fieldGuide =
+          "<p><b>Family support</b> &nbsp; At 60 HP or less, Gwen blocks the next regular hit and shields you for 2.8 seconds. At 30 HP or less, Grandpa Max sends a kit worth 30 HP. Each can help once per attempt. Watch out for pits!</p>";
         title = "How to Play";
         sub = "BEN 10  /  FIELD GUIDE";
         if (TouchPad.enabled) {
           text =
             "<p>Find the Transmodulator parts before Dr. Animo does. Defeat the boss and return to the Rust Bucket.</p>" +
+            fieldGuide +
             '<div class="touchGuide"><div><b>MOVE</b>Slide between the arrows to change direction.</div>' +
             "<div><b>JUMP</b>Hold to jump higher. Land on regular enemies to bounce.</div>" +
             "<div><b>ATTACK</b>Hold to keep attacking. Swipe up to jump while attacking.</div>" +
@@ -391,6 +394,7 @@
         }
         text =
           "<p>Find the Transmodulator parts before Dr. Animo does. Defeat the boss and return to the Rust Bucket. Collect cards for points and extra lives.</p>" +
+          fieldGuide +
           '<div class="grid"><div><kbd>A</kbd><kbd>D</kbd> or ← → &nbsp; Move</div><div><kbd>W</kbd>, K or ↑ &nbsp; Jump</div><div><kbd>Space</kbd> or J &nbsp; Attack</div><div><kbd>Esc</kbd> Pause</div></div>' +
           "<p>Press <b>Z</b> to open the Omnitrix while running or jumping. Turn the dial with <b>Q / E</b>. Press <b>Z</b> again or <b>Enter</b> to transform. <b>Tab</b> pauses the game to show all 12 aliens. Press <b>0</b> to return to Ben.</p>" +
           "<p>Press <b>L</b> or <b>Shift</b> to roll as Ben. In midair or as an alien, the same key makes you dodge. Hold <b>J</b> to keep attacking. Hold Jump to fly as Stinkfly or glide as Ghostfreak.</p>" +
@@ -433,7 +437,8 @@
           record +
           "</b></p>" +
           (id === "won"
-            ? "<p><b>Master Control unlocked!</b> Enable it in the Omnitrix.</p>" +
+            ? "<p><b>Gwen</b> &nbsp; Both parts are safe. I wiped the signal before Animo could lock on.</p><p><b>Grandpa Max</b> &nbsp; Good work, you two. Now who wants to explain the scorch marks on the RV?</p>" +
+              "<p><b>Master Control unlocked!</b> Enable it in the Omnitrix.</p>" +
               btn("New Stages", "expedition", "dial")
             : "") +
           btn(
@@ -453,6 +458,7 @@
           "</b> &nbsp; &nbsp; Cards &nbsp; <b>" +
           G.game.coinsTaken() +
           " / 10</b></p>" +
+          "<p><b>Grandpa Max</b> &nbsp; The first part is locked in my Plumber case. Gwen, did you get a reading?</p><p><b>Gwen</b> &nbsp; Two, actually. One at the ruins and one in the sky above them. Ben, bring your flying gear.</p>" +
           btn("Next Stage", "advance", "play", true);
         break;
       case "reset":

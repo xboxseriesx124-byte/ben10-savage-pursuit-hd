@@ -87,7 +87,9 @@ window.ClassicRender = (() => {
     const n = Math.max(1, anim?._frames?.length || anim?.frameTotal || 1),
       i = anim?._frameIndex || 0;
     const q = clamp(i / (anim?.loop ? n : Math.max(1, n - 1)));
-    const key = [type, state, i, o.anchor.x, o.anchor.y].join("/");
+    // Enemies on the same animation frame may face different targets.
+    const face = window.Tactics?.expression(o);
+    const key = face ? o : [type, state, i, o.anchor.x, o.anchor.y].join("/");
     if (frame.has(key)) return frame.get(key);
     const [w, h] = dims,
       { ctx, base, tex } = surface(type, w, h, type === "vents" ? 2 : 3);
@@ -98,7 +100,7 @@ window.ClassicRender = (() => {
       tex.trim.y = (o.anchor.y - pivot) * h * r;
     }
     ctx.translate(w * o.anchor.x, h * pivot);
-    ClassicWildlife.draw(ctx, type, Remaster.clock.now / 1000, state, q);
+    ClassicWildlife.draw(ctx, type, Remaster.clock.now / 1000, state, q, face);
     base.dirty();
     frame.set(key, tex);
     return tex;
@@ -187,6 +189,7 @@ window.ClassicRender = (() => {
               : 3
           : 1;
       const back = chase || solo;
+      const face = back ? null : window.Tactics?.bossExpression();
       if (hamster) {
         const y = back
           ? solo
@@ -199,7 +202,7 @@ window.ClassicRender = (() => {
             : 76;
         ctx.translate(0, y);
         ctx.scale(back ? 1.1 : 1, back ? 1.1 : 1);
-        paintHamster(ctx, clock, label, q, phase);
+        paintHamster(ctx, clock, label, q, phase, face);
       } else {
         const y = back
           ? solo
@@ -212,7 +215,7 @@ window.ClassicRender = (() => {
               : 25;
         ctx.translate(0, y);
         if (back) ctx.scale(1.18, 1.18);
-        paintBat(ctx, clock, label, q, phase);
+        paintBat(ctx, clock, label, q, phase, face);
       }
     }
     ctx.restore();

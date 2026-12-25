@@ -7,7 +7,7 @@ cd "$(dirname "$0")"
 root="$(cd .. && pwd -P)"
 cache="${BEN10_SDK_CACHE:-$root/qa/sdk}"
 keys="${BEN10_SIGNING_DIR:-$(dirname "$root")/.ben10-android-signing}"
-output="$root/Ben10-HD-v5.2-Experimental.apk"
+output="$root/Ben10-HD-v5.3-Experimental.apk"
 mkdir -p "$cache"
 work=$(mktemp -d "$cache/build.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
